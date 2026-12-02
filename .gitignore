@@ -1,0 +1,20 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Generated scenery (rebuild with scripts/build_scenery.py)
+build/
+
+# Downloaded third-party tools (Laminar xptools: DSFTool, ObjView, ...)
+tools/
+*.zip
+
+# Downloaded open data (swisstopo rasters, re-downloadable, large)
+data/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
