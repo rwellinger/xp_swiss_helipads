@@ -37,6 +37,8 @@ python scripts/fetch_campus.py hospitals/<id>_<name>.json   # --refresh to re-qu
 python scripts/build_scenery.py --install "$XPLANE_ROOT/xplaunchData/Scenery"   # then activate in xplaunch
 ```
 
+**Onboarding a new hospital / helipad: follow [`docs/add_new_helipad.md`](docs/add_new_helipad.md).**
+
 ## Data layout
 
 - `hospitals/<id>_<name>.json` — hand-maintained hospital definition (pad, heights, campus OSM ids,
