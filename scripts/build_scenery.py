@@ -314,54 +314,74 @@ def build_hospital(h, tiles, apt_lines):
     terrain = h["pad"]["terrain_msl"]
     deck_agl = h["pad"]["deck_msl"] - terrain
     xp_g = xp_ground(lat0, lon0)
+    # apt.dat holds the elevation in whole feet and X-Plane spawns the aircraft there: put the
+    # deck exactly on that height (shift <= 0.15 m, below the DSM accuracy), otherwise the
+    # helicopter drops onto the deck or is pushed up at spawn (LUKS: +0.125 m, visible jolt)
+    elev_ft = round((xp_g + deck_agl) * 3.28084)
+    snap = elev_ft * 0.3048 - (xp_g + deck_agl)
+    deck_agl += snap
     deck_msl = xp_g + deck_agl  # deck elevation as it ends up in X-Plane
     y_bot = -h["base_below_ground_m"]  # all y are meters above ground at the origin
 
-    pad_en = [loc.en(*p) for p in pad_ll]
-    (cx, cy), (ux, uy), plen, pwid = rect_frame(pad_en)
-    heading = (math.degrees(math.atan2(ux, uy)) + 360) % 180
-
-    body, deck = Mesh(), Mesh()
-    for b in h["buildings"]:
-        prism(body, [loc.en(*p) for p in b["footprint"]], b["roof_msl"] - terrain, y_bot)
-    # pad block: walls + hard textured top at deck height
-    pad = ccw(pad_en)
-    prism(body, pad, deck_agl - 0.05, y_bot)
-    span = deck_span(plen, pwid)
-    top = []
-    for e, n in pad:
-        a = (e - cx) * ux + (n - cy) * uy
-        c = -(e - cx) * uy + (n - cy) * ux
-        top.append((e, deck_agl, -n, 0, 1, 0, 0.25 + a / span * 0.5, 0.75 + c / span * 0.5))
-    deck.add(top, [(a, c, b) for a, b, c in triangulate(pad)])
-
     hid = h["id"]
-    # safety net only around an elevated deck: highest roof under the pad well below the deck
-    pad_poly = Polygon(pad_en)
-    under = [b["roof_msl"] - terrain for b in h["buildings"]
-             if Polygon([loc.en(*p) for p in b["footprint"]]).buffer(0).intersects(pad_poly)]
-    # Campus buildings sit on the X-Plane ground at their own centroid, the deck on the ground
-    # at the pad centre; on a slope these differ, so compare in pad-object coordinates.
     campus_file = ROOT / "hospitals" / f"{hid}.campus.json"
-    ground_off = {}  # id(b) of a campus building carrying the pad -> its ground minus pad ground
     campus = json.loads(campus_file.read_text(encoding="utf-8")) if campus_file.exists() else None
-    for b in (campus or {}).get("buildings", []):
-        if Polygon([loc.en(*p) for p in b["footprint"]]).buffer(0).intersects(pad_poly):
-            fp = b["footprint"]
-            ground_off[id(b)] = xp_ground(sum(p[0] for p in fp) / len(fp), sum(p[1] for p in fp) / len(fp)) - xp_g
-            under.append(b["roof_msl"] - b["terrain_msl"] + ground_off[id(b)])
-    gap = deck_agl - max(under, default=0.0)
-    net = Mesh()
-    if gap >= NET_MIN_GAP:
-        safety_net(net, pad, deck_agl)
-    print(f"{hid}: deck {gap:.1f} m above the roof below -> safety net {'yes' if net.idx else 'no'}")
     obj_dir = OUT / "objects"; obj_dir.mkdir(parents=True, exist_ok=True)
-    make_texture(obj_dir / f"{hid}.png", plen, pwid)
-    write_obj(obj_dir / f"{hid}_building.obj", f"{hid}.png", body, deck, net)
     tile = (math.floor(lat0), math.floor(lon0))
     t = tiles[tile]
     olat, olon = loc.ll(0, 0)
-    t["objs"].append((f"objects/{hid}_building.obj", olon, olat))
+
+    # Rooftop pads: H1 = "pad", further ones in "roof_pads". Every pad OBJ is placed at H1's
+    # origin, so all decks share one ground reference and keep their measured height difference.
+    rpads = [{"name": "H1", "polygon": pad_ll, "deck_msl": h["pad"]["deck_msl"]}] + h.get("roof_pads", [])
+    for rp in rpads:
+        rp["en"] = [loc.en(*p) for p in rp["polygon"]]
+        rp["poly"] = Polygon(rp["en"])
+        rp["deck"] = rp["deck_msl"] - terrain + snap    # meters above the ground at the origin
+        (rp["cx"], rp["cy"]), (rp["ux"], rp["uy"]), rp["len"], rp["wid"] = rect_frame(rp["en"])
+        rp["hdg"] = (math.degrees(math.atan2(rp["ux"], rp["uy"])) + 360) % 180
+    (cx, cy), plen, pwid, heading = (rpads[0]["cx"], rpads[0]["cy"]), rpads[0]["len"], rpads[0]["wid"], rpads[0]["hdg"]
+
+    # Campus buildings sit on the X-Plane ground at their own centroid, the decks on the ground
+    # at the origin; on a slope these differ, so compare in pad-object coordinates.
+    ground_off = {}  # id(b) of a campus building under a pad -> (its ground minus origin ground, pads)
+    for b in (campus or {}).get("buildings", []):
+        fpoly = Polygon([loc.en(*p) for p in b["footprint"]]).buffer(0)
+        hit = [rp for rp in rpads if fpoly.intersects(rp["poly"])]
+        if hit:
+            fp = b["footprint"]
+            off = xp_ground(sum(p[0] for p in fp) / len(fp), sum(p[1] for p in fp) / len(fp)) - xp_g
+            ground_off[id(b)] = (off, hit)
+
+    body = Mesh()
+    for b in h["buildings"]:
+        prism(body, [loc.en(*p) for p in b["footprint"]], b["roof_msl"] - terrain, y_bot)
+    for i, rp in enumerate(rpads):
+        mesh, deck, net = (body if i == 0 else Mesh()), Mesh(), Mesh()
+        # pad block: walls + hard textured top at deck height
+        pad = ccw(rp["en"])
+        prism(mesh, pad, rp["deck"] - 0.05, y_bot)
+        span = deck_span(rp["len"], rp["wid"])
+        top = []
+        for e, n in pad:
+            a = (e - rp["cx"]) * rp["ux"] + (n - rp["cy"]) * rp["uy"]
+            c = -(e - rp["cx"]) * rp["uy"] + (n - rp["cy"]) * rp["ux"]
+            top.append((e, rp["deck"], -n, 0, 1, 0, 0.25 + a / span * 0.5, 0.75 + c / span * 0.5))
+        deck.add(top, [(a, c, b) for a, b, c in triangulate(pad)])
+        # safety net only around an elevated deck: highest roof under the pad well below the deck
+        under = [b["roof_msl"] - terrain for b in h["buildings"]
+                 if Polygon([loc.en(*p) for p in b["footprint"]]).buffer(0).intersects(rp["poly"])]
+        under += [b["roof_msl"] - b["terrain_msl"] + ground_off[id(b)][0]
+                  for b in (campus or {}).get("buildings", []) if id(b) in ground_off and any(rp is x for x in ground_off[id(b)][1])]
+        gap = rp["deck"] - max(under, default=0.0)
+        if gap >= NET_MIN_GAP:
+            safety_net(net, pad, rp["deck"])
+        print(f"{hid} {rp['name']}: deck {gap:.1f} m above the roof below -> safety net {'yes' if net.idx else 'no'}")
+        suffix = "building" if i == 0 else rp["name"]
+        tex = f"{hid}.png" if i == 0 else f"{hid}_{rp['name']}.png"
+        make_texture(obj_dir / tex, rp["len"], rp["wid"])
+        write_obj(obj_dir / f"{hid}_{suffix}.obj", tex, mesh, deck, net)
+        t["objs"].append((f"objects/{hid}_{suffix}.obj", olon, olat))
 
     # whole campus: one object per OSM building, each sitting on the X-Plane terrain
     n_campus = 0; campus_fps = []; campus_areas = []
@@ -370,9 +390,10 @@ def build_hospital(h, tiles, apt_lines):
         for b in campus["buildings"]:
             height = b["roof_msl"] - b["terrain_msl"]
             if id(b) in ground_off:
-                # building (or roof tier) carrying the pad: its roof must stay 0.3 m below the
+                # building (or roof tier) carrying a pad: its roof must stay 0.3 m below that
                 # deck in X-Plane, where it stands on the ground at its own centroid
-                height = min(height, deck_agl - 0.3 - ground_off[id(b)])
+                off, hit = ground_off[id(b)]
+                height = min(height, min(rp["deck"] for rp in hit) - 0.3 - off)
             if height < 2.5:
                 continue  # flat canopies at ground level, underground parts
             fp = b["footprint"]
@@ -404,11 +425,11 @@ def build_hospital(h, tiles, apt_lines):
     # keep-out areas (local meters): hospital grounds + our buildings, and for trees
     # additionally a circle around the pad for a clear approach
     mg = h["exclude"]["buildings_margin_m"]; tr = h["exclude"]["trees_radius_m"]
-    shapes = [Polygon(pad_en)] + [Polygon([loc.en(*p) for p in b["footprint"]]) for b in h["buildings"]]
+    shapes = [rp["poly"] for rp in rpads] + [Polygon([loc.en(*p) for p in b["footprint"]]) for b in h["buildings"]]
     shapes += [Polygon([loc.en(*p) for p in fp]) for fp in campus_fps]
     shapes += [Polygon([loc.en(*p) for p in a]) for a in campus_areas]
     keep_m = unary_union([s.buffer(0) for s in shapes]).buffer(mg)
-    keep_f = keep_m.union(Point(cx, cy).buffer(tr))
+    keep_f = unary_union([keep_m] + [Point(rp["cx"], rp["cy"]).buffer(tr) for rp in rpads])
     to_ll = lambda c: np.column_stack([loc.lon0 + c[:, 0] / loc.mlon, loc.lat0 + c[:, 1] / loc.mlat])
     keep_main = shapely.transform(keep_m, to_ll)
     keep_forest = shapely.transform(keep_f, to_ll)
@@ -416,7 +437,6 @@ def build_hospital(h, tiles, apt_lines):
                        "keep_main": keep_main, "keep_forest": keep_forest})
 
     plat, plon = loc.ll(cx, cy)
-    elev_ft = round(deck_msl * 3.28084)
     # "apt": {"id": ...} reuses an existing Gateway heliport id, so this pack (higher in
     # scenery_packs.ini) replaces that heliport instead of adding a duplicate.
     apt = h.get("apt", {})
@@ -431,7 +451,10 @@ def build_hospital(h, tiles, apt_lines):
     ]
     if "icao_code" in apt:
         apt_lines.append(f"1302 icao_code {apt['icao_code']}")
-    apt_lines.append(f"102 H1 {plat:.8f} {plon:.8f} {heading:.2f} {plen:.2f} {pwid:.2f} 15 0 0 0.25 0")
+    for rp in rpads:
+        rlat, rlon = loc.ll(rp["cx"], rp["cy"])
+        apt_lines.append(f"102 {rp['name']} {rlat:.8f} {rlon:.8f} {rp['hdg']:.2f} {rp['len']:.2f} {rp['wid']:.2f} "
+                         "15 0 0 0.25 0")
     # ground-level pads: drawn by X-Plane itself (apt.dat surface, e.g. 2 = concrete)
     for gp in h.get("ground_pads", []):
         g_en = [loc.en(*p) for p in gp["polygon"]]
@@ -442,11 +465,12 @@ def build_hospital(h, tiles, apt_lines):
                          f"{gp.get('surface', 2)} 0 0 0.25 0")
     apt_lines.append("")
     print(f"{hid}: X-Plane ground {xp_g:.1f} m, deck {deck_agl:.1f} m AGL -> {deck_msl:.1f} m ({elev_ft} ft), "
-          f"pad {plen:.1f} x {pwid:.1f} m, hdg {heading:.1f}")
+          f"pad {plen:.1f} x {pwid:.1f} m, hdg {heading:.1f}, deck snapped {snap:+.3f} m to the apt.dat feet")
     return {"id": hid, "apt_id": apt.get("id", hid), "icao": apt.get("icao_code", ""),
             "gateway_status": apt.get("gateway_status", ""),
             "name": h["name"], "city": h["city"], "lat": plat, "lon": plon,
-            "pads": [f"H1 rooftop {plen:.0f} x {pwid:.0f} m, deck {deck_agl:.1f} m AGL ({elev_ft} ft MSL)"]
+            "pads": [f"{rp['name']} rooftop {rp['len']:.0f} x {rp['wid']:.0f} m, deck {rp['deck']:.1f} m AGL "
+                     f"({round((xp_g + rp['deck']) * 3.28084)} ft MSL)" for rp in rpads]
                     + [f"{gp['name']} ground" for gp in h.get("ground_pads", [])],
             "buildings": n_campus + len(h["buildings"])}
 

@@ -15,6 +15,10 @@ Hospitals:
 - **LSHN – Ostschweizer Kinderspital St. Gallen** (new building on the KSSG campus, opened
   2026-09, rooftop pad, 2 campus buildings; replaces XLS000Z – exists in Global Airports, but
   at the old site on Claudiusstrasse)
+- **LUKS – Luzerner Kantonsspital** (two rooftop pads H1 "LUKS 1" + H2 "LUKS 2" on Haus 31,
+  33 campus buildings; no Gateway heliport). H2's deck height is estimated (platform built after
+  the 2020 swisstopo flight); the new Haus 36 (Kinderspital / Frauenklinik) is left out until
+  newer swisstopo heights exist
 
 Already in X-Plane (not in this pack): none yet. Hospitals whose helipad the X-Plane Gateway or
 another pack already models correctly are listed here instead of being onboarded.

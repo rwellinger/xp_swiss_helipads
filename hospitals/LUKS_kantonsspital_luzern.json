@@ -1,0 +1,28 @@
+{
+  "id": "LUKS",
+  "name": "[H] Luzerner Kantonsspital",
+  "city": "Luzern",
+  "sources": {
+    "pad": "OSM way 1018747598 (H1 = 'LUKS 1', south end of Haus 31), OSM way 1018749037 (H2 = 'LUKS 2', north end); both visible in SWISSIMAGE 2024",
+    "building": "OSM way 67302728 (Haus 31 Spitalzentrum, drawn as campus building)",
+    "heights": "swisstopo swissSURFACE3D 2020 tile 2665-1212 (newest flight), swissALTI3D terrain 466.8 m at H1. H2 deck NOT measured: the LUKS 2 platform was built after the 2020 flight; deck_msl set to H1's value (estimate)",
+    "campus": "skipped: Haus 36 Frauenklinik (OSM 1395894093), Haus 36 Kinderspital (1586918151) and way 1571471244 - new buildings, still a construction pit in the 2020 DSM; add them when a newer swissSURFACE3D flight is out",
+    "id": "no ICAO code known (OSM, Gateway); LUKS chosen by the user, free in X-Plane"
+  },
+  "pad": {
+    "polygon": [[47.0591592, 8.2969325], [47.0592264, 8.2971105], [47.0591023, 8.2972114], [47.0590351, 8.2970334]],
+    "deck_msl": 538.22,
+    "terrain_msl": 466.8
+  },
+  "roof_pads": [
+    {"name": "H2", "deck_msl": 538.22,
+     "polygon": [[47.0594936, 8.296721], [47.0595372, 8.2968358], [47.059452, 8.2969002], [47.0594063, 8.2967878]]}
+  ],
+  "base_below_ground_m": 10.0,
+  "buildings": [],
+  "campus": {
+    "osm_areas": [39193494],
+    "skip_buildings": [1395894093, 1586918151, 1571471244]
+  },
+  "exclude": {"buildings_margin_m": 8, "trees_radius_m": 120}
+}

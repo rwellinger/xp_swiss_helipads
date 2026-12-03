@@ -8,7 +8,7 @@ Terrain      = swisstopo height service (swissALTI3D) at the footprint centroid
 
 Usage: python fetch_campus.py hospitals/LSHI_inselspital.json [--extent-only]
 """
-import json, sys, time, urllib.parse, urllib.request
+import json, os, sys, time, urllib.parse, urllib.request
 from pathlib import Path
 
 import numpy as np
@@ -28,16 +28,21 @@ def get_json(url, data=None):
     return json.load(urllib.request.urlopen(req, timeout=120))
 
 
-OVERPASS = ["https://overpass-api.de/api/interpreter",
-            "https://overpass.kumi.systems/api/interpreter",
-            "https://overpass.private.coffee/api/interpreter"]
+# OVERPASS_URL (e.g. a local Overpass instance) is tried first; the public mirrors after
+# overpass-api.de can lag weeks behind OSM.
+OVERPASS = [u for u in [os.environ.get("OVERPASS_URL")] if u] + [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter"]
 
 
 def overpass(q):
     err = None
     for url in OVERPASS * 2:
         try:
-            return get_json(url, urllib.parse.urlencode({"data": q}).encode())
+            r = get_json(url, urllib.parse.urlencode({"data": q}).encode())
+            print(f"  overpass {url.split('/')[2]}: data as of {r.get('osm3s', {}).get('timestamp_osm_base', '?')}")
+            return r
         except Exception as ex:  # server busy / down -> next mirror
             err = ex; print(f"  overpass {url.split('/')[2]}: {ex}"); time.sleep(2)
     raise err
@@ -104,7 +109,7 @@ def campus_buildings(area_ways, cache=None):
     polys = [[(p["lat"], p["lon"]) for p in a["geometry"]] for a in areas]
     s = min(p[0] for q in polys for p in q); n = max(p[0] for q in polys for p in q)
     w = min(p[1] for q in polys for p in q); e = max(p[1] for q in polys for p in q)
-    els = as_ways(overpass(f"""[out:json][timeout:90];
+    els = as_ways(overpass(f"""[out:json][timeout:60];
 (way["building"]({s},{w},{n},{e});relation["building"]["type"="multipolygon"]({s},{w},{n},{e}););
 out geom;""")["elements"])  # "out geom tags" would drop relation members
     res = []

@@ -12,6 +12,8 @@ User-facing docs: `README.md`.
   `source ~/miniconda3/etc/profile.d/conda.sh && conda activate xp_swiss_helipads_py312`
 - Env vars are stored in the conda env (`conda env config vars list`):
   - `XPLANE_ROOT=/Users/robertw/X-Plane 12`
+  - `OVERPASS_URL=https://api.overpass.ch/v1/<key>/interpreter` (overpass.ch free plan: 10k
+    requests/month, 1 parallel, 60 s) — tried first by `fetch_campus.py`; the key never goes into the repo
   - `DSFTOOL=<repo>/tools/xptools/tools/DSFTool` (Laminar xptools 24-5 macOS, universal binary, gitignored;
     from `https://files.x-plane.com/public/xptools/xptools_mac_24-5.zip`)
 - The code defaults (`C:\flightsim\xp12`, `DSFTool.exe`) are for the original Windows machine — keep
@@ -52,6 +54,13 @@ python scripts/build_scenery.py --install "$XPLANE_ROOT/xplaunchData/Scenery"   
 - Place objects with plain `OBJECT` on the X-Plane terrain, **not** `OBJECT_MSL` (sinks objects far below ground).
 - Heights: swisstopo gives AGL (`deck_msl - terrain_msl`, `roof_msl - terrain_msl`); the OBJ uses these AGL
   heights on top of the X-Plane ground (`xp_ground`), which differs from swissALTI3D. apt.dat elevation = `xp_ground + deck_agl`.
+- apt.dat elevation is whole feet and X-Plane spawns there: the build snaps the deck to it
+  (<= 0.15 m), otherwise the helicopter drops onto / is pushed out of the deck at spawn.
+- On steep ground (LUKS 9 deg, St. Gallen 5-6 deg under the tower) the helicopter still jolts
+  briefly at spawn on a rooftop deck: something (EC135 plugin "Skids adjusted" or X-Plane
+  itself, not yet isolated) aligns it to the terrain slope far below, then it settles on the
+  flat deck. Not fixable in the scenery; do NOT use `1302 flatten` (flattens the terrain to the
+  airport elevation = deck height).
 - Each campus OBJ stands on the X-Plane ground at its own centroid, the pad OBJ on the ground at the
   pad centre. On slopes these differ by a metre or more, so the roof cap for buildings under the pad
   must include that ground offset (LSHN: roof was 0.7 m above the deck, helicopter sank in).
@@ -61,8 +70,9 @@ python scripts/build_scenery.py --install "$XPLANE_ROOT/xplaunchData/Scenery"   
 - Helipad in apt.dat is transparent; the hard textured deck lives in the OBJ.
 - Overpass mirrors (kumi, private.coffee) can lag weeks behind OSM (seen 2026-12: new relation
   missing, a just-opened hospital still `building=construction`). `fetch_campus.py` falls back to
-  them when overpass-api.de is busy — for recently built hospitals check single elements against
-  the OSM API (`https://api.openstreetmap.org/api/0.6/way/<id>.json`).
+  them when overpass-api.de is busy — `OVERPASS_URL` (overpass.ch, minutely updates) avoids
+  that; every answer prints its `data as of`. Still check single elements of recently built
+  hospitals against the OSM API (`https://api.openstreetmap.org/api/0.6/way/<id>.json`).
 - Gateway heliports are often at an outdated site (hospital moved) or at ground level without the
   rooftop deck; always compare position and elevation with OSM/swisstopo (onboarding step 1).
 - Every DSF needs `PROPERTY sim/require_object 0/0`: without it X-Plane drops part of the DSF objects at

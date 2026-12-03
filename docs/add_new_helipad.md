@@ -14,6 +14,7 @@ file to a fresh session together with the hospital name, e.g.:
 | `LSHA` Kantonsspital Aarau | rooftop + ground pad, pad building from the campus; Gateway entry at the right site but ground level only |
 | `LSHJ` Kinderspital Zürich | hospital moved; Gateway entry at the old site; campus = multipolygon relation (outer ways) |
 | `LSHG` / `LSHN` St. Gallen | two heliports on one campus: LSHN's campus is its single building, LSHG skips it; both Gateway entries at old sites |
+| `LUKS` Luzerner Kantonsspital | two rooftop pads (`roof_pads`), one deck height estimated; new buildings missing in the DSM skipped |
 
 The risk in every step is the same: a value that looks plausible but was not measured. Every
 height comes from swisstopo, every outline from OSM, and the `sources` block of the hospital
@@ -52,8 +53,9 @@ and helipad `102` lines within ~1 km of that location.
    A rooftop pad must be an area (way with 4+ nodes). If OSM only has a node, stop and ask the
    user — the outline then has to come from somewhere else (orthophoto), and that is a decision.
    Query via the project helper (`python -c "import fetch_campus as f; f.overpass('...')"` from
-   `scripts/`): plain `curl` without a User-Agent gets HTTP 406, and the mirrors it falls back to
-   can be weeks old. For a recently built or moved hospital confirm the pad, building and campus
+   `scripts/`): it tries `OVERPASS_URL` first (overpass.ch, current to the minute, set in the
+   conda env) and prints the server and `data as of` of every answer. Without it, plain `curl`
+   gets HTTP 406 from overpass-api.de, and the public mirrors it falls back to can be weeks old. For a recently built or moved hospital confirm the pad, building and campus
    against the OSM API: `https://api.openstreetmap.org/api/0.6/way/<id>.json` (or `relation/`).
 2. **Pad building.** The OSM building (way or multipolygon relation) under the pad.
 3. **Campus area.** The `amenity=hospital` way(s) covering the hospital grounds →
@@ -86,8 +88,10 @@ and helipad `102` lines within ~1 km of that location.
    (e.g. `2598-1199.tif`); `data/` is not in git, so a fresh machine has none. STAC returns one
    item per flight year (e.g. 2018 and 2024): take the newest and compare it with the building's
    construction / opening date (OSM `opening_date`, `start_date`). A building finished after the
-   flight shows as construction site or terrain — stop and tell the user. Once the hospital file exists, `fetch_campus.py --extent-only` lists
-   every tile the campus needs — campuses often span 2–4 tiles.
+   flight shows as construction site or terrain — stop and tell the user. Once the hospital file
+   exists, `fetch_campus.py --extent-only` lists every tile the campus needs — campuses often
+   span 2–4 tiles. Campus buildings newer than the flight: check the DSM spread inside each
+   footprint (a flat roof = existed then, a pit = new) and skip the new ones (LUKS Haus 36).
 2. **Deck height.** `python scripts/roof_height.py data/swisssurface3d/<tile>.tif "lat,lon;lat,lon;..."`
    with the pad polygon. Use the median as `deck_msl` when p25..p75 are tight (< ~0.5 m); a wide
    spread means railings, lights or a sloped deck — look at the distribution before choosing.
@@ -109,6 +113,7 @@ Copy the closest reference (table at the top). Fields:
 | `sources` | OSM ways/relations, swisstopo tile ids + year, terrain value |
 | `pad.polygon` | `[lat, lon]` corners of the OSM pad way (no closing duplicate) |
 | `pad.deck_msl`, `pad.terrain_msl` | step 3 |
+| `roof_pads` | further rooftop pads `{"name": "H2", "polygon": [...], "deck_msl": ...}`; each gets its own OBJ + texture, placed at H1's origin (LUKS) |
 | `ground_pads` | ground-level pads drawn by X-Plane (apt.dat surface, `2` = concrete) |
 | `base_below_ground_m` | `10.0` (walls reach below ground to hide terrain mismatch) |
 | `buildings` | see below |
@@ -153,7 +158,7 @@ Check in the console:
 - `<id>: X-Plane ground ... deck ... m AGL -> ... m (... ft)` — deck AGL matches step 3;
   X-Plane ground may differ from swisstopo terrain by a few metres, on slopes up to ~10 m
   (St. Gallen); buildings follow the X-Plane ground, so that alone is no error.
-- `<id>: deck ... m above the roof below -> safety net yes/no` — net only for a raised deck
+- `<id> <pad>: deck ... m above the roof below -> safety net yes/no` — per rooftop pad; net only for a raised deck
   (>= 1 m); a negative value means flush, the roof under the pad gets capped.
 - `skip ...: footprint not triangulable` — each one is a missing building; look at it.
 - `autogen/forest restore: ... dropped` — dropped polygons leave gaps around the hospital;
