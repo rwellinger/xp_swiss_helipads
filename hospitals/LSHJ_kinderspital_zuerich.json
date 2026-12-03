@@ -1,0 +1,24 @@
+{
+  "id": "LSHJ",
+  "name": "[H] Kinderspital Zurich",
+  "city": "Zurich",
+  "apt": {"id": "XLS000P", "icao_code": "LSHJ"},
+  "sources": {
+    "pad": "OSM way 1330130280 (Heliport Kispi Zürich, rooftop, icao=LSHJ)",
+    "building": "OSM relation 13938592 (pad building, drawn as campus building)",
+    "heights": "swisstopo swissSURFACE3D 2024 tile 2685-1245, swissALTI3D terrain 467.3 m",
+    "apt": "replaces X-Plane Gateway heliport XLS000P (icao_code LSHJ), which still sits at the old Kispi site in Hottingen (closed Nov 2024)"
+  },
+  "pad": {
+    "polygon": [[47.3518317, 8.5712412], [47.3518764, 8.5714924], [47.3517025, 8.5715597], [47.3516578, 8.5713085]],
+    "deck_msl": 485.32,
+    "terrain_msl": 467.3
+  },
+  "base_below_ground_m": 10.0,
+  "buildings": [],
+  "campus": {
+    "osm_areas": [526789813, 1330152546],
+    "skip_buildings": []
+  },
+  "exclude": {"buildings_margin_m": 8, "trees_radius_m": 120}
+}
