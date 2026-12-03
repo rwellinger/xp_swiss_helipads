@@ -340,11 +340,16 @@ def build_hospital(h, tiles, apt_lines):
     pad_poly = Polygon(pad_en)
     under = [b["roof_msl"] - terrain for b in h["buildings"]
              if Polygon([loc.en(*p) for p in b["footprint"]]).buffer(0).intersects(pad_poly)]
+    # Campus buildings sit on the X-Plane ground at their own centroid, the deck on the ground
+    # at the pad centre; on a slope these differ, so compare in pad-object coordinates.
     campus_file = ROOT / "hospitals" / f"{hid}.campus.json"
-    if campus_file.exists():
-        under += [b["roof_msl"] - b["terrain_msl"]
-                  for b in json.loads(campus_file.read_text(encoding="utf-8"))["buildings"]
-                  if "part" not in b and Polygon([loc.en(*p) for p in b["footprint"]]).buffer(0).intersects(pad_poly)]
+    ground_off = {}  # id(b) of a campus building carrying the pad -> its ground minus pad ground
+    campus = json.loads(campus_file.read_text(encoding="utf-8")) if campus_file.exists() else None
+    for b in (campus or {}).get("buildings", []):
+        if Polygon([loc.en(*p) for p in b["footprint"]]).buffer(0).intersects(pad_poly):
+            fp = b["footprint"]
+            ground_off[id(b)] = xp_ground(sum(p[0] for p in fp) / len(fp), sum(p[1] for p in fp) / len(fp)) - xp_g
+            under.append(b["roof_msl"] - b["terrain_msl"] + ground_off[id(b)])
     gap = deck_agl - max(under, default=0.0)
     net = Mesh()
     if gap >= NET_MIN_GAP:
@@ -360,14 +365,14 @@ def build_hospital(h, tiles, apt_lines):
 
     # whole campus: one object per OSM building, each sitting on the X-Plane terrain
     n_campus = 0; campus_fps = []; campus_areas = []
-    if campus_file.exists():
-        campus = json.loads(campus_file.read_text(encoding="utf-8"))
+    if campus:
         campus_areas = campus.get("area", [])
         for b in campus["buildings"]:
             height = b["roof_msl"] - b["terrain_msl"]
-            if "part" not in b and Polygon([loc.en(*p) for p in b["footprint"]]).buffer(0).intersects(pad_poly):
-                # building carrying the pad: its roof must stay below the deck
-                height = min(height, deck_agl - 0.3)
+            if id(b) in ground_off:
+                # building (or roof tier) carrying the pad: its roof must stay 0.3 m below the
+                # deck in X-Plane, where it stands on the ground at its own centroid
+                height = min(height, deck_agl - 0.3 - ground_off[id(b)])
             if height < 2.5:
                 continue  # flat canopies at ground level, underground parts
             fp = b["footprint"]
@@ -439,6 +444,7 @@ def build_hospital(h, tiles, apt_lines):
     print(f"{hid}: X-Plane ground {xp_g:.1f} m, deck {deck_agl:.1f} m AGL -> {deck_msl:.1f} m ({elev_ft} ft), "
           f"pad {plen:.1f} x {pwid:.1f} m, hdg {heading:.1f}")
     return {"id": hid, "apt_id": apt.get("id", hid), "icao": apt.get("icao_code", ""),
+            "gateway_status": apt.get("gateway_status", ""),
             "name": h["name"], "city": h["city"], "lat": plat, "lon": plon,
             "pads": [f"H1 rooftop {plen:.0f} x {pwid:.0f} m, deck {deck_agl:.1f} m AGL ({elev_ft} ft MSL)"]
                     + [f"{gp['name']} ground" for gp in h.get("ground_pads", [])],
@@ -450,7 +456,11 @@ def write_readme(path, heliports):
     rows = []
     for x in heliports:
         apt = f"`{x['apt_id']}`" + (f" / {x['icao']}" if x["icao"] else "")
-        note = f"replaces Gateway `{x['apt_id']}`" if x["apt_id"] != x["id"] else "new"
+        note = "new"
+        if x["apt_id"] != x["id"]:
+            note = f"replaces `{x['apt_id']}` from Global Airports"
+            if x["gateway_status"]:
+                note += f" ({x['gateway_status']})"
         rows.append(f"| {apt} | {x['name'][4:] if x['name'].startswith('[H] ') else x['name']} | {x['city']} "
                     f"| {x['lat']:.5f}, {x['lon']:.5f} | {'<br>'.join(x['pads'])} | {x['buildings']} | {note} |")
     path.write_text("\n".join([
@@ -466,8 +476,9 @@ def write_readme(path, heliports):
         *rows,
         "",
         "Airport ID is what to enter in the X-Plane map / flight configuration; start at pad `H1`.",
-        "\"Replaces Gateway\" means the pack reuses that X-Plane Gateway heliport id, so only one",
-        "heliport of that name appears.",
+        "\"Replaces\" means the heliport exists in X-Plane's Global Airports (Gateway), but at an old",
+        "site or without the rooftop deck; the pack reuses its id, so only one heliport of that name",
+        "appears, at the correct place.",
         "",
         "## Installation",
         "",

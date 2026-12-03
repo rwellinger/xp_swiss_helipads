@@ -7,9 +7,14 @@ with the surrounding hospital buildings, generated from open data, so HEMS missi
 Hospitals:
 - **LSHI – Inselspital Bern** (rooftop pad on Operationstrakt Ost, 50 campus buildings)
 - **LSHA – Kantonsspital Aarau** (rooftop pad H1 + ground pad H2, 38 campus buildings;
-  replaces Gateway heliport XLS000D)
+  replaces XLS000D – exists in Global Airports at the same site, but only at ground level)
 - **LSHJ – Universitäts-Kinderspital Zürich** (new site Lengg, rooftop pad, 2 campus buildings;
-  replaces Gateway heliport XLS000P, which still sat at the old site in Hottingen)
+  replaces XLS000P – exists in Global Airports, but at the old site in Hottingen)
+- **LSHG – Kantonsspital St. Gallen** (rooftop pad on Haus 07A, 47 campus buildings;
+  replaces XLS0010 – exists in Global Airports, but on the old pad ~140 m north)
+- **LSHN – Ostschweizer Kinderspital St. Gallen** (new building on the KSSG campus, opened
+  2026-09, rooftop pad, 2 campus buildings; replaces XLS000Z – exists in Global Airports, but
+  at the old site on Claudiusstrasse)
 
 Already in X-Plane (not in this pack): none yet. Hospitals whose helipad the X-Plane Gateway or
 another pack already models correctly are listed here instead of being onboarded.

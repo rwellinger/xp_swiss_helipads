@@ -1,0 +1,24 @@
+{
+  "id": "LSHN",
+  "name": "[H] Kinderspital St.Gallen",
+  "city": "St. Gallen",
+  "apt": {"id": "XLS000Z", "icao_code": "LSHN", "gateway_status": "old site"},
+  "sources": {
+    "pad": "OSM way 1468555813 (OKS, rooftop, icao=LSHN)",
+    "building": "OSM way 1457725124 (Ostschweizer Kinderspital, opened 2026-09-26; campus area and pad building)",
+    "heights": "swisstopo swissSURFACE3D 2024 tile 2747-1255, swissALTI3D terrain 661.8 m",
+    "apt": "replaces X-Plane Gateway heliport XLS000Z (icao_code LSHN), which still sits at the old Kinderspital site (Claudiusstrasse), ~490 m away"
+  },
+  "pad": {
+    "polygon": [[47.4310086, 9.3881144], [47.4308958, 9.3882193], [47.4309662, 9.3883847], [47.431079, 9.3882799]],
+    "deck_msl": 701.06,
+    "terrain_msl": 661.8
+  },
+  "base_below_ground_m": 10.0,
+  "buildings": [],
+  "campus": {
+    "osm_areas": [1457725124],
+    "skip_buildings": []
+  },
+  "exclude": {"buildings_margin_m": 8, "trees_radius_m": 120}
+}

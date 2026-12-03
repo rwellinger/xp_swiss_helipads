@@ -2,7 +2,7 @@
   "id": "LSHA",
   "name": "[H] Kantonsspital Aarau",
   "city": "Aarau",
-  "apt": {"id": "XLS000D", "icao_code": "LSHA"},
+  "apt": {"id": "XLS000D", "icao_code": "LSHA", "gateway_status": "same site, pad at ground level, no rooftop deck"},
   "sources": {
     "pad": "OSM way 760156950 (rooftop helipad), OSM way 48779184 (ground helipad)",
     "building": "OSM relation 18331376 (pad building, drawn as campus building)",

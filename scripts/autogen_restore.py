@@ -156,6 +156,9 @@ def restore(lat, lon, zones):
             stats["kept"] += 1
         else:
             stats["dropped"] += 1
+            c = shp.centroid
+            print(f"  dropped {d} at {c.y:.6f},{c.x:.6f} "
+                  f"(~{shp.area * 111000 * 111000 * 0.68:.0f} m2): crosses the keep-out area")
     print(f"  autogen/forest restore: {stats['clipped']} clipped, {stats['kept']} kept as is, "
           f"{stats['dropped']} dropped, {len(defs)} polygon types")
     return defs, lines

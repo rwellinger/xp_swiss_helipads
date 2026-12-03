@@ -52,10 +52,19 @@ python scripts/build_scenery.py --install "$XPLANE_ROOT/xplaunchData/Scenery"   
 - Place objects with plain `OBJECT` on the X-Plane terrain, **not** `OBJECT_MSL` (sinks objects far below ground).
 - Heights: swisstopo gives AGL (`deck_msl - terrain_msl`, `roof_msl - terrain_msl`); the OBJ uses these AGL
   heights on top of the X-Plane ground (`xp_ground`), which differs from swissALTI3D. apt.dat elevation = `xp_ground + deck_agl`.
+- Each campus OBJ stands on the X-Plane ground at its own centroid, the pad OBJ on the ground at the
+  pad centre. On slopes these differ by a metre or more, so the roof cap for buildings under the pad
+  must include that ground offset (LSHN: roof was 0.7 m above the deck, helicopter sank in).
 - X-Plane drops every autogen/facade/forest polygon touching an exclusion rect → `autogen_restore.py` is required, otherwise the city around the hospital becomes a meadow.
 - `.ags` windings are consecutive open pieces of one outer boundary (low byte of param = active pieces), not outer ring + holes.
 - The pack must be at the top of `scenery_packs.ini` (above SFD / global airports) for exclusions to work.
 - Helipad in apt.dat is transparent; the hard textured deck lives in the OBJ.
+- Overpass mirrors (kumi, private.coffee) can lag weeks behind OSM (seen 2026-12: new relation
+  missing, a just-opened hospital still `building=construction`). `fetch_campus.py` falls back to
+  them when overpass-api.de is busy — for recently built hospitals check single elements against
+  the OSM API (`https://api.openstreetmap.org/api/0.6/way/<id>.json`).
+- Gateway heliports are often at an outdated site (hospital moved) or at ground level without the
+  rooftop deck; always compare position and elevation with OSM/swisstopo (onboarding step 1).
 - Every DSF needs `PROPERTY sim/require_object 0/0`: without it X-Plane drops part of the DSF objects at
   lower "3-d drawing detail" settings (hit the LSHI pad building on the Mac at level 2, fine on Windows at 4).
 

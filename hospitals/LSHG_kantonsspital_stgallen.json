@@ -1,0 +1,25 @@
+{
+  "id": "LSHG",
+  "name": "[H] Kantonsspital St.Gallen",
+  "city": "St. Gallen",
+  "apt": {"id": "XLS0010", "icao_code": "LSHG", "gateway_status": "old site"},
+  "sources": {
+    "pad": "OSM way 1468556073 (KSSG, rooftop, icao=LSHG); the old pad OSM way 1218561354 (Gateway position) is not used",
+    "building": "pad building drawn as campus building",
+    "heights": "swisstopo swissSURFACE3D 2024 tiles 2746/2747-1254/1255, swissALTI3D terrain 660.1 m",
+    "apt": "replaces X-Plane Gateway heliport XLS0010 (icao_code LSHG), which sits on the old pad ~140 m north",
+    "campus": "OSM relation 21913554 (Kantonsspital St. Gallen): outer way 125232364; its inner way 1457725124 is the OKS building, drawn by LSHN and skipped here"
+  },
+  "pad": {
+    "polygon": [[47.4295738, 9.3869463], [47.4296634, 9.3871579], [47.4295203, 9.3872903], [47.4294307, 9.3870788]],
+    "deck_msl": 707.86,
+    "terrain_msl": 660.1
+  },
+  "base_below_ground_m": 10.0,
+  "buildings": [],
+  "campus": {
+    "osm_areas": [125232364],
+    "skip_buildings": [1457725124]
+  },
+  "exclude": {"buildings_margin_m": 8, "trees_radius_m": 120}
+}

@@ -2,7 +2,7 @@
   "id": "LSHJ",
   "name": "[H] Kinderspital Zurich",
   "city": "Zurich",
-  "apt": {"id": "XLS000P", "icao_code": "LSHJ"},
+  "apt": {"id": "XLS000P", "icao_code": "LSHJ", "gateway_status": "old site"},
   "sources": {
     "pad": "OSM way 1330130280 (Heliport Kispi Zürich, rooftop, icao=LSHJ)",
     "building": "OSM relation 13938592 (pad building, drawn as campus building)",
