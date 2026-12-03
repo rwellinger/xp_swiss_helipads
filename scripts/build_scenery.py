@@ -376,6 +376,10 @@ def main():
         pdefs, plines = restore(lat, lon, t["zones"])
         txt = ["A", "800 CH_Hospital_Helipads", "DSF2TEXT", "",
                "PROPERTY sim/planet earth", "PROPERTY sim/overlay 1",
+               # X-Plane loads only part of a DSF's objects at lower "number of objects"
+               # settings; force all of ours (from def index 0) at every level - a missing
+               # pad building leaves the helicopter without a deck.
+               "PROPERTY sim/require_object 0/0",
                "PROPERTY sim/creation_agent CH_Hospital_Helipads build_scenery.py"]
         rect = lambda r: f"{r[0]:.7f}/{r[1]:.7f}/{r[2]:.7f}/{r[3]:.7f}"
         for z in t["zones"]:

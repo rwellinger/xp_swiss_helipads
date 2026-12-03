@@ -70,6 +70,16 @@ python scripts/build_scenery.py --install "<X-Plane>/Custom Scenery"
 X-Plane puts the new pack at the top of `scenery_packs.ini`, which it must be
 (above SFD / global airports) for the exclusions to work.
 
+When a scenery manager handles activation (e.g. xplaunch on macOS), install into its
+storage folder instead and enable the pack there; the manager links it into `Custom Scenery`:
+
+```bash
+python scripts/build_scenery.py --install "<X-Plane>/xplaunchData/Scenery"
+```
+
+All objects are forced visible via `sim/require_object`, so the pad building shows up at
+any "world objects" density setting.
+
 ## Data licences
 
 - OpenStreetMap data © OpenStreetMap contributors, ODbL
