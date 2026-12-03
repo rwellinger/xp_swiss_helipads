@@ -1,0 +1,27 @@
+{
+  "id": "BSSO",
+  "name": "[H] Buergerspital Solothurn",
+  "city": "Solothurn",
+  "sources": {
+    "pad": "OSM way 1142255867 (ground H1)",
+    "building": "no pad building (ground pads only)",
+    "heights": "swisstopo swissSURFACE3D 2607-1227 (2023) (newest flight), swissALTI3D terrain 454.4 m",
+    "campus": "OSM way 681557491 (amenity=hospital)",
+    "id": "no ICAO code known (OSM, Gateway); BSSO = Buergerspital Solothurn (OSM short_name BSS)"
+  },
+  "terrain_msl": 454.4,
+  "ground_pads": [
+    {
+      "name": "H1",
+      "marking": "cross",
+      "polygon": [[47.1979951, 7.5409273], [47.198052, 7.5411324], [47.1979153, 7.5412145], [47.1978584, 7.5410094]]
+    }
+  ],
+  "base_below_ground_m": 10.0,
+  "buildings": [],
+  "campus": {
+    "osm_areas": [681557491],
+    "skip_buildings": []
+  },
+  "exclude": {"buildings_margin_m": 8, "trees_radius_m": 120}
+}

@@ -1,7 +1,7 @@
 """Build the X-Plane 12 scenery pack "CH_Hospital_Helipads" from hospitals/*.json.
 
 Per hospital it generates:
-  - an apt.dat heliport entry (transparent helipad, hidden inside the building)
+  - an apt.dat heliport entry (transparent helipads; decks and ground pad slabs are OBJs)
   - an OBJ with the building block(s) + a hard helideck at deck_msl, textured
   - DSF exclusion zones (buildings/autogen around the pad, trees in a radius)
   - an OBJECT_MSL placement in the overlay DSF
@@ -117,6 +117,7 @@ ROOF_UV = (0.75, 0.875)               # flat roof colour (upper half of the roof
 NET_U, NET_V = (0.5, 1.0), (0.5, 0.75)  # safety-net tile (lower half of the roof quadrant)
 NET_WIDTH, NET_SEG = 1.5, 2.0         # helideck perimeter net: width, panel length (m)
 NET_MIN_GAP = 1.0                     # draw the net only if the deck is this far above the roof
+GROUND_PAD_CLEAR = 0.10               # ground pad slab: top above the highest X-Plane ground under it
 
 
 def facade_height(v):
@@ -159,6 +160,38 @@ def deck_marking(deck_len, deck_wid, half):
     return np.clip(deck, 0, 255).astype(np.uint8)
 
 
+def ground_marking(deck_len, deck_wid, half, style):
+    """Deck quadrant of a ground pad: grey concrete, white edge, white H; style "cross" adds
+    the red cross behind the H (most Swiss hospital ground pads), "h" is the plain H."""
+    n = 2 * half
+    ppm = n / deck_span(deck_len, deck_wid)
+    yy, xx = np.mgrid[0:n, 0:n]
+    a = (xx + 0.5 - n / 2) / ppm
+    c = -(yy + 0.5 - n / 2) / ppm
+    deck = np.empty((n, n, 3), float)
+    deck[:] = (132, 132, 128)
+    deck *= 1 + np.random.default_rng(2).normal(0, 0.03, (n, n))[..., None]
+    L, W = deck_len / 2, deck_wid / 2
+    inside = (np.abs(a) <= L) & (np.abs(c) <= W)
+    deck[~inside] *= 0.7
+    deck[inside & ((np.abs(a) >= L - 0.4) | (np.abs(c) >= W - 0.4))] = (232, 232, 228)
+    m = min(deck_len, deck_wid)
+    if style == "cross":
+        S = 0.62 * m; aw = S / 3                  # cross: span S, arms a third of it
+        cross = (((np.abs(a) <= S / 2) & (np.abs(c) <= aw / 2))
+                 | ((np.abs(c) <= S / 2) & (np.abs(a) <= aw / 2)))
+        deck[cross] = (188, 44, 40)
+        hh = 0.42 * aw                            # H fits in the centre square of the cross
+    else:
+        hh = 0.16 * m
+    hw, bw = 0.62 * hh, 0.36 * hh                 # half width, bar width
+    hmask = (((np.abs(np.abs(a) - hw) <= bw / 2) & (np.abs(c) <= hh))
+             | ((np.abs(a) <= hw) & (np.abs(c) <= bw / 2)))
+    deck[hmask] = (240, 240, 236)
+    deck = deck.reshape(half, 2, half, 2, 3).mean(axis=(1, 3))
+    return np.clip(deck, 0, 255).astype(np.uint8)
+
+
 def net_panel(h, w):
     """Safety-net panel (h x w px RGBA): light steel frame, see-through black mesh.
     Rows run from the deck edge (top, v 0.75) to the outer rail (bottom, v 0.5)."""
@@ -171,12 +204,14 @@ def net_panel(h, w):
     return img
 
 
-def make_texture(path, deck_len, deck_wid):
+def make_texture(path, deck_len, deck_wid, ground=None):
+    """ground: None for a rooftop deck, else the ground pad marking style."""
     img = np.zeros((TEX, TEX, 4), np.uint8)
     img[..., 3] = 255
     half = TEX // 2
     # deck quadrant (u 0..0.5, v 0.5..1 -> image rows 0..511, cols 0..511)
-    img[0:half, 0:half, :3] = deck_marking(deck_len, deck_wid, half)
+    img[0:half, 0:half, :3] = (deck_marking(deck_len, deck_wid, half) if ground is None
+                               else ground_marking(deck_len, deck_wid, half, ground))
     # roof quadrant (u 0.5..1, v 0.5..1): upper half flat roof, lower half safety-net panel
     img[0:half // 2, half:, :3] = (112, 112, 108)
     img[half // 2:half, half:] = net_panel(half // 2, half)
@@ -303,7 +338,10 @@ def write_obj(path, tex_name, body, deck=None, net=None):
 
 # ---------------------------------------------------------------- per hospital
 def build_hospital(h, tiles, apt_lines):
-    pad_ll = h["pad"]["polygon"]
+    # "pad" is the rooftop pad H1. A hospital with ground pads only has no "pad": the first
+    # ground pad is then the origin, the heliport elevation is the X-Plane ground there.
+    pad_def = h.get("pad")
+    pad_ll = pad_def["polygon"] if pad_def else h["ground_pads"][0]["polygon"]
     lat0 = sum(p[0] for p in pad_ll) / len(pad_ll)
     lon0 = sum(p[1] for p in pad_ll) / len(pad_ll)
     loc = Local(lat0, lon0)
@@ -311,15 +349,33 @@ def build_hospital(h, tiles, apt_lines):
     # OBJECT placement). Real heights above ground come from swisstopo
     # (deck_msl - terrain_msl), so the building matches its X-Plane surroundings.
     # OBJECT_MSL is not used: X-Plane put such objects far below the terrain.
-    terrain = h["pad"]["terrain_msl"]
-    deck_agl = h["pad"]["deck_msl"] - terrain
+    terrain = pad_def["terrain_msl"] if pad_def else h["terrain_msl"]
     xp_g = xp_ground(lat0, lon0)
+    # Ground pads: a hard textured slab on the X-Plane ground, its own OBJ at the pad centre
+    # (gl = pad-local frame). The X-Plane ground under a pad is not flat: the top sits
+    # GROUND_PAD_CLEAR above its highest point (corners, edge midpoints), the walls go down.
+    gpads = []
+    for gp in h.get("ground_pads", []):
+        en = [loc.en(*p) for p in gp["polygon"]]
+        (gx, gy), (gux, guy), glen, gwid = rect_frame(en)
+        gl = Local(*loc.ll(gx, gy))
+        g_en = [gl.en(*p) for p in gp["polygon"]]
+        g0 = xp_ground(gl.lat0, gl.lon0)
+        probe = [p for i, p in enumerate(g_en) for p in (p, ((p[0] + g_en[i - 1][0]) / 2, (p[1] + g_en[i - 1][1]) / 2))]
+        top = max(0.0, max(xp_ground(*gl.ll(e, n)) - g0 for e, n in probe)) + GROUND_PAD_CLEAR
+        gpads.append({**gp, "poly": Polygon(en), "cx": gx, "cy": gy, "len": glen, "wid": gwid,
+                      "hdg": (math.degrees(math.atan2(gux, guy)) + 360) % 180,
+                      "gl": gl, "en_l": g_en, "top": top})
+    # deck height above the ground at the origin: rooftop H1, or the first ground pad's slab
+    deck_agl = pad_def["deck_msl"] - terrain if pad_def else gpads[0]["top"]
     # apt.dat holds the elevation in whole feet and X-Plane spawns the aircraft there: put the
     # deck exactly on that height (shift <= 0.15 m, below the DSM accuracy), otherwise the
     # helicopter drops onto the deck or is pushed up at spawn (LUKS: +0.125 m, visible jolt)
     elev_ft = round((xp_g + deck_agl) * 3.28084)
     snap = elev_ft * 0.3048 - (xp_g + deck_agl)
     deck_agl += snap
+    if not pad_def:
+        gpads[0]["top"] += snap
     deck_msl = xp_g + deck_agl  # deck elevation as it ends up in X-Plane
     y_bot = -h["base_below_ground_m"]  # all y are meters above ground at the origin
 
@@ -333,14 +389,18 @@ def build_hospital(h, tiles, apt_lines):
 
     # Rooftop pads: H1 = "pad", further ones in "roof_pads". Every pad OBJ is placed at H1's
     # origin, so all decks share one ground reference and keep their measured height difference.
-    rpads = [{"name": "H1", "polygon": pad_ll, "deck_msl": h["pad"]["deck_msl"]}] + h.get("roof_pads", [])
+    if not pad_def and (h.get("roof_pads") or h["buildings"]):
+        sys.exit(f"{h['id']}: roof_pads / buildings need a rooftop 'pad' (H1)")
+    rpads = ([{"name": "H1", "polygon": pad_ll, "deck_msl": pad_def["deck_msl"]}] if pad_def else []) \
+        + h.get("roof_pads", [])
     for rp in rpads:
         rp["en"] = [loc.en(*p) for p in rp["polygon"]]
         rp["poly"] = Polygon(rp["en"])
         rp["deck"] = rp["deck_msl"] - terrain + snap    # meters above the ground at the origin
         (rp["cx"], rp["cy"]), (rp["ux"], rp["uy"]), rp["len"], rp["wid"] = rect_frame(rp["en"])
         rp["hdg"] = (math.degrees(math.atan2(rp["ux"], rp["uy"])) + 360) % 180
-    (cx, cy), plen, pwid, heading = (rpads[0]["cx"], rpads[0]["cy"]), rpads[0]["len"], rpads[0]["wid"], rpads[0]["hdg"]
+    ref = rpads[0] if rpads else gpads[0]
+    (cx, cy), plen, pwid, heading = (ref["cx"], ref["cy"]), ref["len"], ref["wid"], ref["hdg"]
 
     # Campus buildings sit on the X-Plane ground at their own centroid, the decks on the ground
     # at the origin; on a slope these differ, so compare in pad-object coordinates.
@@ -382,6 +442,32 @@ def build_hospital(h, tiles, apt_lines):
         make_texture(obj_dir / tex, rp["len"], rp["wid"])
         write_obj(obj_dir / f"{hid}_{suffix}.obj", tex, mesh, deck, net)
         t["objs"].append((f"objects/{hid}_{suffix}.obj", olon, olat))
+    if not rpads:  # ground pads only: no rooftop OBJ, but the campus OBJs use the texture
+        make_texture(obj_dir / f"{hid}.png", plen, pwid)
+    for gp in gpads:
+        (gcx, gcy), (gux, guy), glen, gwid = rect_frame(gp["en_l"])
+        pad = ccw(clean(gp["en_l"]))
+        mesh, deck = Mesh(), Mesh()
+        for i in range(len(pad)):  # plinth walls, plain concrete
+            (e1, n1), (e2, n2) = pad[i], pad[(i + 1) % len(pad)]
+            d = math.dist(pad[i], pad[(i + 1) % len(pad)]) or 1
+            nx, nz = (n2 - n1) / d, (e2 - e1) / d
+            mesh.add([(e1, -2.0, -n1, nx, 0, nz, *ROOF_UV), (e2, -2.0, -n2, nx, 0, nz, *ROOF_UV),
+                      (e2, gp["top"], -n2, nx, 0, nz, *ROOF_UV), (e1, gp["top"], -n1, nx, 0, nz, *ROOF_UV)],
+                     [(0, 2, 1), (0, 3, 2)])
+        span = deck_span(glen, gwid)
+        top = []
+        for e, n in pad:
+            a = (e - gcx) * gux + (n - gcy) * guy
+            c = -(e - gcx) * guy + (n - gcy) * gux
+            top.append((e, gp["top"], -n, 0, 1, 0, 0.25 + a / span * 0.5, 0.75 + c / span * 0.5))
+        deck.add(top, [(a, c, b) for a, b, c in triangulate(pad)])
+        name = f"{hid}_{gp['name']}_ground"
+        make_texture(obj_dir / f"{name}.png", glen, gwid, ground=gp.get("marking", "cross"))
+        write_obj(obj_dir / f"{name}.obj", f"{name}.png", mesh, deck)
+        t["objs"].append((f"objects/{name}.obj", gp["gl"].lon0, gp["gl"].lat0))
+        print(f"{hid} {gp['name']}: ground pad slab {gp['top']:.2f} m above the X-Plane ground at its centre, "
+              f"marking {gp.get('marking', 'cross')}")
 
     # whole campus: one object per OSM building, each sitting on the X-Plane terrain
     n_campus = 0; campus_fps = []; campus_areas = []
@@ -425,11 +511,13 @@ def build_hospital(h, tiles, apt_lines):
     # keep-out areas (local meters): hospital grounds + our buildings, and for trees
     # additionally a circle around the pad for a clear approach
     mg = h["exclude"]["buildings_margin_m"]; tr = h["exclude"]["trees_radius_m"]
-    shapes = [rp["poly"] for rp in rpads] + [Polygon([loc.en(*p) for p in b["footprint"]]) for b in h["buildings"]]
+    # approach pads: the rooftop pads, or the ground pads of a heliport without one
+    apads = rpads or gpads
+    shapes = [p["poly"] for p in rpads + gpads] + [Polygon([loc.en(*p) for p in b["footprint"]]) for b in h["buildings"]]
     shapes += [Polygon([loc.en(*p) for p in fp]) for fp in campus_fps]
     shapes += [Polygon([loc.en(*p) for p in a]) for a in campus_areas]
     keep_m = unary_union([s.buffer(0) for s in shapes]).buffer(mg)
-    keep_f = unary_union([keep_m] + [Point(rp["cx"], rp["cy"]).buffer(tr) for rp in rpads])
+    keep_f = unary_union([keep_m] + [Point(p["cx"], p["cy"]).buffer(tr) for p in apads])
     to_ll = lambda c: np.column_stack([loc.lon0 + c[:, 0] / loc.mlon, loc.lat0 + c[:, 1] / loc.mlat])
     keep_main = shapely.transform(keep_m, to_ll)
     keep_forest = shapely.transform(keep_f, to_ll)
@@ -455,14 +543,11 @@ def build_hospital(h, tiles, apt_lines):
         rlat, rlon = loc.ll(rp["cx"], rp["cy"])
         apt_lines.append(f"102 {rp['name']} {rlat:.8f} {rlon:.8f} {rp['hdg']:.2f} {rp['len']:.2f} {rp['wid']:.2f} "
                          "15 0 0 0.25 0")
-    # ground-level pads: drawn by X-Plane itself (apt.dat surface, e.g. 2 = concrete)
-    for gp in h.get("ground_pads", []):
-        g_en = [loc.en(*p) for p in gp["polygon"]]
-        (gx, gy), (gux, guy), glen, gwid = rect_frame(g_en)
-        ghdg = (math.degrees(math.atan2(gux, guy)) + 360) % 180
-        glat, glon = loc.ll(gx, gy)
-        apt_lines.append(f"102 {gp['name']} {glat:.8f} {glon:.8f} {ghdg:.2f} {glen:.2f} {gwid:.2f} "
-                         f"{gp.get('surface', 2)} 0 0 0.25 0")
+    # ground pads: transparent in apt.dat too, the slab OBJ carries the marking
+    for gp in gpads:
+        glat, glon = loc.ll(gp["cx"], gp["cy"])
+        apt_lines.append(f"102 {gp['name']} {glat:.8f} {glon:.8f} {gp['hdg']:.2f} {gp['len']:.2f} {gp['wid']:.2f} "
+                         "15 0 0 0.25 0")
     apt_lines.append("")
     print(f"{hid}: X-Plane ground {xp_g:.1f} m, deck {deck_agl:.1f} m AGL -> {deck_msl:.1f} m ({elev_ft} ft), "
           f"pad {plen:.1f} x {pwid:.1f} m, hdg {heading:.1f}, deck snapped {snap:+.3f} m to the apt.dat feet")

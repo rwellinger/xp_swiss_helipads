@@ -1,0 +1,24 @@
+{
+  "id": "LSH8",
+  "name": "[H] Spital Thun",
+  "city": "Thun",
+  "sources": {
+    "pad": "no helipad in OSM; outline from swissSURFACE3D 2023: flat area at deck height (599.93 m +-0.15 m, eroded by 1.5 m against attached roof parts), minimum-area rectangle 22.7 x 21.0 m; deck with H cross visible in SWISSIMAGE",
+    "building": "OSM building under the pad, drawn as campus building",
+    "heights": "swisstopo swissSURFACE3D 2614-1178 (2023) (newest flight), swissALTI3D terrain 577.9 m",
+    "campus": "OSM way 447694296 (amenity=hospital)",
+    "id": "LSH8 given by the user"
+  },
+  "pad": {
+    "polygon": [[46.7607627, 7.6322953], [46.7605659, 7.6323726], [46.7606153, 7.6326385], [46.7608121, 7.6325611]],
+    "deck_msl": 599.93,
+    "terrain_msl": 577.9
+  },
+  "base_below_ground_m": 10.0,
+  "buildings": [],
+  "campus": {
+    "osm_areas": [447694296],
+    "skip_buildings": []
+  },
+  "exclude": {"buildings_margin_m": 8, "trees_radius_m": 120}
+}

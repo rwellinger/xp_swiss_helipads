@@ -1,0 +1,24 @@
+{
+  "id": "FMIF",
+  "name": "[H] Spital Frutigen",
+  "city": "Frutigen",
+  "sources": {
+    "pad": "OSM way 1390944330 (rooftop H1)",
+    "building": "OSM building under the pad, drawn as campus building",
+    "heights": "swisstopo swissSURFACE3D 2615-1159 (2022) (newest flight), swissALTI3D terrain 828.4 m",
+    "campus": "OSM way 931725899 (amenity=hospital)",
+    "id": "no ICAO code known (OSM, Gateway); FMIF = fmi Spital Frutigen"
+  },
+  "pad": {
+    "polygon": [[46.5843566, 7.642338], [46.5842489, 7.6424351], [46.5841824, 7.6422788], [46.5841724, 7.6422552], [46.5842801, 7.6421582], [46.5842903, 7.6421822], [46.5843484, 7.6423188]],
+    "deck_msl": 843.67,
+    "terrain_msl": 828.4
+  },
+  "base_below_ground_m": 10.0,
+  "buildings": [],
+  "campus": {
+    "osm_areas": [931725899],
+    "skip_buildings": []
+  },
+  "exclude": {"buildings_margin_m": 8, "trees_radius_m": 120}
+}

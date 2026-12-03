@@ -67,7 +67,9 @@ python scripts/build_scenery.py --install "$XPLANE_ROOT/xplaunchData/Scenery"   
 - X-Plane drops every autogen/facade/forest polygon touching an exclusion rect → `autogen_restore.py` is required, otherwise the city around the hospital becomes a meadow.
 - `.ags` windings are consecutive open pieces of one outer boundary (low byte of param = active pieces), not outer ring + holes.
 - The pack must be at the top of `scenery_packs.ini` (above SFD / global airports) for exclusions to work.
-- Helipad in apt.dat is transparent; the hard textured deck lives in the OBJ.
+- Helipad in apt.dat is transparent; the hard textured deck lives in the OBJ. Ground pads too:
+  X-Plane draws its own (yellow) helipad marking for any other surface, Swiss hospital ground
+  pads mostly have a red cross with a white H.
 - Overpass mirrors (kumi, private.coffee) can lag weeks behind OSM (seen 2026-12: new relation
   missing, a just-opened hospital still `building=construction`). `fetch_campus.py` falls back to
   them when overpass-api.de is busy — `OVERPASS_URL` (overpass.ch, minutely updates) avoids

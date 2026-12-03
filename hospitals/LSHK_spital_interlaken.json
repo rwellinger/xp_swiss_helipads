@@ -1,0 +1,42 @@
+{
+  "id": "LSHK",
+  "name": "[H] Spital Interlaken",
+  "city": "Interlaken",
+  "apt": {
+    "id": "XLS0014",
+    "icao_code": "LSHK",
+    "gateway_status": "same site, 2D only, H1 rooftop deck (6 m) missing"
+  },
+  "sources": {
+    "pad": "OSM way 615230993 (rooftop H1), OSM way 615230994 (ground H2), OSM way 1068025473 (ground H3)",
+    "building": "OSM building under the pad, drawn as campus building",
+    "heights": "swisstopo swissSURFACE3D 2631-1169/1170 (2022) (newest flight), swissALTI3D terrain 565.8 m",
+    "campus": "OSM relation 9638646 (multipolygon), outer way 35070861; inner ways and the three pad ways (tagged building=yes) skipped",
+    "apt": "replaces X-Plane Gateway heliport XLS0014 (icao_code LSHK)",
+    "id": "ICAO code LSHK from the Gateway entry XLS0014"
+  },
+  "pad": {
+    "polygon": [[46.6809507, 7.8442144], [46.6808754, 7.8440433], [46.6807561, 7.8441549], [46.6808314, 7.844326]],
+    "deck_msl": 571.87,
+    "terrain_msl": 565.8
+  },
+  "ground_pads": [
+    {
+      "name": "H2",
+      "marking": "cross",
+      "polygon": [[46.6806094, 7.8446701], [46.680603, 7.8446558], [46.6805354, 7.8445043], [46.6805177, 7.8445211], [46.6804227, 7.8446113], [46.6804966, 7.844777]]
+    },
+    {
+      "name": "H3",
+      "marking": "cross",
+      "polygon": [[46.6804782, 7.8444529], [46.6804718, 7.8444386], [46.6804221, 7.844327], [46.6804042, 7.8442871], [46.6803865, 7.8443039], [46.6802915, 7.8443941], [46.6803654, 7.8445598]]
+    }
+  ],
+  "base_below_ground_m": 10.0,
+  "buildings": [],
+  "campus": {
+    "osm_areas": [35070861],
+    "skip_buildings": [615230993, 615230994, 1068025473, 693555167, 693555176, 693555177, 693555172, 693535553]
+  },
+  "exclude": {"buildings_margin_m": 8, "trees_radius_m": 120}
+}

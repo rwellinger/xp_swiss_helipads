@@ -1,0 +1,24 @@
+{
+  "id": "SELA",
+  "name": "[H] Spital Langnau",
+  "city": "Langnau im Emmental",
+  "sources": {
+    "pad": "OSM way 1142498735 (rooftop H1)",
+    "building": "OSM building under the pad, drawn as campus building",
+    "heights": "swisstopo swissSURFACE3D 2626-1199 (2023) (newest flight), swissALTI3D terrain 697.3 m",
+    "campus": "OSM way 255669527 (amenity=hospital)",
+    "id": "no ICAO code known (OSM, Gateway); SELA = Spital Emmental Langnau"
+  },
+  "pad": {
+    "polygon": [[46.9434999, 7.7870692], [46.9435071, 7.787203], [46.9434167, 7.7872133], [46.9434095, 7.7870795]],
+    "deck_msl": 701.66,
+    "terrain_msl": 697.3
+  },
+  "base_below_ground_m": 10.0,
+  "buildings": [],
+  "campus": {
+    "osm_areas": [255669527],
+    "skip_buildings": []
+  },
+  "exclude": {"buildings_margin_m": 8, "trees_radius_m": 120}
+}

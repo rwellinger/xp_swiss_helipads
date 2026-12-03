@@ -19,6 +19,20 @@ Hospitals:
   33 campus buildings; no Gateway heliport). H2's deck height is estimated (platform built after
   the 2020 swisstopo flight); the new Haus 36 (Kinderspital / Frauenklinik) is left out until
   newer swisstopo heights exist
+- **SEBU – Spital Burgdorf** (ground pad, 8 campus buildings)
+- **SELA – Spital Langnau** (raised deck 4.4 m above ground, 7 campus buildings)
+- **HFRF – HFR Fribourg Hôpital cantonal** (rooftop pad, 9 campus buildings)
+- **BSSO – Bürgerspital Solothurn** (ground pad, 21 campus buildings)
+- **SZBI – Spitalzentrum Biel** (rooftop pad, 11 campus buildings)
+- **LSHK – Spital Interlaken** (rooftop pad H1 + ground pads H2, H3, 15 campus buildings;
+  replaces XLS0014 – exists in Global Airports at the same site, but 2D only, without H1's deck)
+- **LSH8 – Spital Thun** (rooftop pad, 8 campus buildings; no helipad in OSM, the outline comes
+  from the swisstopo surface model)
+- **FMIF – Spital Frutigen** (rooftop pad, 2 campus buildings)
+- **SROL – SRO Spital Langenthal** (ground pad, 10 campus buildings)
+
+Ids without an official code (SEBU, SELA, HFRF, BSSO, SZBI, FMIF, SROL): operator abbreviation +
+site, checked to be free in the Gateway.
 
 Already in X-Plane (not in this pack): none yet. Hospitals whose helipad the X-Plane Gateway or
 another pack already models correctly are listed here instead of being onboarded.

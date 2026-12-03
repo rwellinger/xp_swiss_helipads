@@ -1,0 +1,27 @@
+{
+  "id": "SEBU",
+  "name": "[H] Spital Burgdorf",
+  "city": "Burgdorf",
+  "sources": {
+    "pad": "OSM way 252249526 (ground H1)",
+    "building": "no pad building (ground pads only)",
+    "heights": "swisstopo swissSURFACE3D 2613-1210 (2023) (newest flight), swissALTI3D terrain 543.6 m",
+    "campus": "OSM way 34325778 (amenity=hospital)",
+    "id": "no ICAO code known (OSM, Gateway); SEBU = Spital Emmental Burgdorf"
+  },
+  "terrain_msl": 543.6,
+  "ground_pads": [
+    {
+      "name": "H1",
+      "marking": "cross",
+      "polygon": [[47.0477613, 7.6199792], [47.0477954, 7.6200889], [47.0477215, 7.6201383], [47.0476874, 7.6200286]]
+    }
+  ],
+  "base_below_ground_m": 10.0,
+  "buildings": [],
+  "campus": {
+    "osm_areas": [34325778],
+    "skip_buildings": []
+  },
+  "exclude": {"buildings_margin_m": 8, "trees_radius_m": 120}
+}

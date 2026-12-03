@@ -1,0 +1,27 @@
+{
+  "id": "SROL",
+  "name": "[H] SRO Spital Langenthal",
+  "city": "Langenthal",
+  "sources": {
+    "pad": "OSM way 1090009721 (ground H1)",
+    "building": "no pad building (ground pads only)",
+    "heights": "swisstopo swissSURFACE3D 2626-1229 (2023) (newest flight), swissALTI3D terrain 474.2 m",
+    "campus": "OSM way 22918627 (amenity=hospital)",
+    "id": "no ICAO code known (OSM, Gateway); SROL = SRO Spital Oberaargau Langenthal"
+  },
+  "terrain_msl": 474.2,
+  "ground_pads": [
+    {
+      "name": "H1",
+      "marking": "h",
+      "polygon": [[47.21681, 7.7934361], [47.2168097, 7.7935815], [47.2167115, 7.793581], [47.2167116, 7.7935606], [47.2167118, 7.7934357]]
+    }
+  ],
+  "base_below_ground_m": 10.0,
+  "buildings": [],
+  "campus": {
+    "osm_areas": [22918627],
+    "skip_buildings": []
+  },
+  "exclude": {"buildings_margin_m": 8, "trees_radius_m": 120}
+}
