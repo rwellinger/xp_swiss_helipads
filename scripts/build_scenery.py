@@ -182,17 +182,30 @@ def clean(poly):
     return out
 
 
-def prism(mesh, poly_en, y_top, y_bot, style_u=STYLE_U[0], bottom=False):
+def prism(mesh, poly_en, y_top, y_bot, style_u=STYLE_U[0], bottom=False, holes=()):
     poly = ccw(clean(poly_en))
-    tris = triangulate(poly)  # raises on broken footprints before anything is added
+    if holes:  # courtyards: constrained triangulation of the polygon with holes
+        holes = [ccw(clean(h))[::-1] for h in holes]  # clockwise -> walls face the courtyard
+        cdt = shapely.constrained_delaunay_triangles(Polygon(poly, holes))
+        roof_pts, tris = [], []
+        for t in cdt.geoms:
+            p = ccw(list(t.exterior.coords)[:3])
+            tris.append((len(roof_pts), len(roof_pts) + 1, len(roof_pts) + 2))
+            roof_pts += p
+        if not tris:
+            raise RuntimeError("empty triangulation")
+    else:
+        roof_pts, tris = poly, triangulate(poly)  # raises on broken footprints before anything is added
     vb, vt = wall_v(y_bot), wall_v(y_top)
-    for i in range(len(poly)):
-        (e1, n1), (e2, n2) = poly[i], poly[(i + 1) % len(poly)]
-        d = math.dist(poly[i], poly[(i + 1) % len(poly)]) or 1
-        nx, nz = (n2 - n1) / d, (e2 - e1) / d   # outward normal (east, south)
-        verts = [(e1, y_bot, -n1, nx, 0, nz, style_u, vb), (e2, y_bot, -n2, nx, 0, nz, style_u, vb),
-                 (e2, y_top, -n2, nx, 0, nz, style_u, vt), (e1, y_top, -n1, nx, 0, nz, style_u, vt)]
-        mesh.add(verts, [(0, 2, 1), (0, 3, 2)])
+    for ring in [poly, *holes]:
+        for i in range(len(ring)):
+            (e1, n1), (e2, n2) = ring[i], ring[(i + 1) % len(ring)]
+            d = math.dist(ring[i], ring[(i + 1) % len(ring)]) or 1
+            nx, nz = (n2 - n1) / d, (e2 - e1) / d   # outward normal (east, south)
+            verts = [(e1, y_bot, -n1, nx, 0, nz, style_u, vb), (e2, y_bot, -n2, nx, 0, nz, style_u, vb),
+                     (e2, y_top, -n2, nx, 0, nz, style_u, vt), (e1, y_top, -n1, nx, 0, nz, style_u, vt)]
+            mesh.add(verts, [(0, 2, 1), (0, 3, 2)])
+    poly = roof_pts
     roof = [(e, y_top, -n, 0, 1, 0, 0.75, 0.75) for e, n in poly]
     mesh.add(roof, [(a, c, b) for a, b, c in tris])
     if bottom:  # underside of bridges / canopies
@@ -265,8 +278,12 @@ def build_hospital(h, tiles, apt_lines):
     if campus_file.exists():
         campus = json.loads(campus_file.read_text(encoding="utf-8"))
         campus_areas = campus.get("area", [])
+        pad_poly = Polygon(pad_en)
         for b in campus["buildings"]:
             height = b["roof_msl"] - b["terrain_msl"]
+            if "part" not in b and Polygon([loc.en(*p) for p in b["footprint"]]).buffer(0).intersects(pad_poly):
+                # building carrying the pad: its roof must stay below the deck
+                height = min(height, deck_agl - 0.3)
             if height < 2.5:
                 continue  # flat canopies at ground level, underground parts
             fp = b["footprint"]
@@ -281,11 +298,14 @@ def build_hospital(h, tiles, apt_lines):
             m = Mesh()
             try:
                 prism(m, [bl.en(*p) for p in fp], height, bot,
-                      style_u=STYLE_U[b["osm"] % 2], bottom=bot > 0)
+                      style_u=STYLE_U[b["osm"] % 2], bottom=bot > 0,
+                      holes=[[bl.en(*p) for p in hole] for hole in b.get("holes", [])])
             except RuntimeError:
                 print(f"  skip {b['osm']} {b['name']}: footprint not triangulable")
                 continue
-            name = f"objects/{hid}_b{b['osm']}.obj"
+            name = (f"objects/{hid}_r{b['osm']}_{b['rel_ring']}" if "rel_ring" in b
+                    else f"objects/{hid}_b{b['osm']}")
+            name += f"_p{b['part']}.obj" if "part" in b else ".obj"
             write_obj(OUT / name, f"{hid}.png", m)
             t["objs"].append((name, blon, blat))
             campus_fps.append(fp)
@@ -308,17 +328,30 @@ def build_hospital(h, tiles, apt_lines):
 
     plat, plon = loc.ll(cx, cy)
     elev_ft = round(deck_msl * 3.28084)
+    # "apt": {"id": ...} reuses an existing Gateway heliport id, so this pack (higher in
+    # scenery_packs.ini) replaces that heliport instead of adding a duplicate.
+    apt = h.get("apt", {})
     apt_lines += [
-        f"17 {elev_ft} 0 0 {hid} {h['name']}",
+        f"17 {elev_ft} 0 0 {apt.get('id', hid)} {h['name']}",
         f"1302 city {h['city']}",
         "1302 country Switzerland",
         f"1302 datum_lat {plat:.8f}",
         f"1302 datum_lon {plon:.8f}",
         "1302 gui_label 3D",
         "1302 region_code LS",
-        f"102 H1 {plat:.8f} {plon:.8f} {heading:.2f} {plen:.2f} {pwid:.2f} 15 0 0 0.25 0",
-        "",
     ]
+    if "icao_code" in apt:
+        apt_lines.append(f"1302 icao_code {apt['icao_code']}")
+    apt_lines.append(f"102 H1 {plat:.8f} {plon:.8f} {heading:.2f} {plen:.2f} {pwid:.2f} 15 0 0 0.25 0")
+    # ground-level pads: drawn by X-Plane itself (apt.dat surface, e.g. 2 = concrete)
+    for gp in h.get("ground_pads", []):
+        g_en = [loc.en(*p) for p in gp["polygon"]]
+        (gx, gy), (gux, guy), glen, gwid = rect_frame(g_en)
+        ghdg = (math.degrees(math.atan2(gux, guy)) + 360) % 180
+        glat, glon = loc.ll(gx, gy)
+        apt_lines.append(f"102 {gp['name']} {glat:.8f} {glon:.8f} {ghdg:.2f} {glen:.2f} {gwid:.2f} "
+                         f"{gp.get('surface', 2)} 0 0 0.25 0")
+    apt_lines.append("")
     print(f"{hid}: X-Plane ground {xp_g:.1f} m, deck {deck_agl:.1f} m AGL -> {deck_msl:.1f} m ({elev_ft} ft), "
           f"pad {plen:.1f} x {pwid:.1f} m, hdg {heading:.1f}")
 

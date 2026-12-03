@@ -1,0 +1,28 @@
+{
+  "id": "LSHA",
+  "name": "[H] Kantonsspital Aarau",
+  "city": "Aarau",
+  "apt": {"id": "XLS000D", "icao_code": "LSHA"},
+  "sources": {
+    "pad": "OSM way 760156950 (rooftop helipad), OSM way 48779184 (ground helipad)",
+    "building": "OSM relation 18331376 (pad building, drawn as campus building)",
+    "heights": "swisstopo swissSURFACE3D 2020 tiles 2646/2647-1248/1249, swissALTI3D terrain 392.9 m",
+    "apt": "replaces X-Plane Gateway heliport XLS000D (icao_code LSHA)"
+  },
+  "pad": {
+    "polygon": [[47.3883108, 8.058823], [47.3882227, 8.0588407], [47.3882341, 8.0589686], [47.3883221, 8.0589493]],
+    "deck_msl": 412.17,
+    "terrain_msl": 392.9
+  },
+  "ground_pads": [
+    {"name": "H2", "surface": 2,
+     "polygon": [[47.3898341, 8.057576], [47.389939, 8.0575539], [47.3899543, 8.0577126], [47.3898494, 8.0577346]]}
+  ],
+  "base_below_ground_m": 10.0,
+  "buildings": [],
+  "campus": {
+    "osm_areas": [48459417],
+    "skip_buildings": []
+  },
+  "exclude": {"buildings_margin_m": 8, "trees_radius_m": 120}
+}

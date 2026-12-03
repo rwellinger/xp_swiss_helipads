@@ -4,7 +4,10 @@ X-Plane 12 scenery pack **CH_Hospital_Helipads**: Swiss hospital helipads (incl.
 with the surrounding hospital buildings, generated from open data, so HEMS missions
 (e.g. with SimRESC) can actually land at the hospital.
 
-First hospital: **LSHI – Inselspital Bern** (rooftop pad on Operationstrakt Ost, 50 campus buildings).
+Hospitals:
+- **LSHI – Inselspital Bern** (rooftop pad on Operationstrakt Ost, 50 campus buildings)
+- **LSHA – Kantonsspital Aarau** (rooftop pad H1 + ground pad H2, 38 campus buildings;
+  replaces Gateway heliport XLS000D)
 
 ## How it works
 
@@ -53,6 +56,11 @@ swissSURFACE3D tiles go to `data/swisssurface3d/<E>-<N>.tif` (1 km LV95 tiles, f
    pad polygon, deck height (`scripts/roof_height.py`), terrain height, pad building,
    OSM campus area way id(s).
 2. `python scripts/fetch_campus.py hospitals/<file>.json` → writes `hospitals/<id>.campus.json`.
+   The Overpass answer is cached in `data/osm/<id>.json`; add `--refresh` to query OSM again.
+   Multipolygon buildings (incl. courtyards) are supported; roofs with clearly different
+   levels get extra "part" blocks. If the hospital already exists on the X-Plane Gateway,
+   set `"apt": {"id": "<gateway id>"}` so this pack replaces it (see `LSHA_kantonsspital_aarau.json`);
+   ground-level pads go into `"ground_pads"`.
 3. Build and install:
 
 ```bash

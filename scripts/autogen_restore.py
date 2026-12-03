@@ -7,13 +7,18 @@ global scenery tile, cut the hospital "keep-out" area out of them and emit the
 remainder in our own overlay DSF (our own exclusions do not affect our own DSF).
 
 Polygons that only have lon/lat per point are clipped. Polygons with extra
-per-point coordinates (e.g. facades) are re-emitted unchanged when they stay
-clear of the keep-out area, otherwise dropped.
+per-point coordinates (e.g. facades) and autogen blocks (.agb) are re-emitted
+unchanged when they stay clear of the keep-out area, otherwise dropped.
+
+.ags windings are NOT outer ring + holes: they are consecutive open pieces of one
+outer boundary (the low byte of the param = number of "active" pieces, i.e. street
+fronts). We chain them into one ring, clip, and emit each result as one closed
+winding with one active piece (holes are removed by splitting the polygon).
 """
 import subprocess
 from pathlib import Path
 
-from shapely.geometry import Polygon, box
+from shapely.geometry import MultiPolygon, Polygon, box
 from shapely.geometry.polygon import orient
 
 from xp_mesh_height import DSFTOOL, tile_dsf
@@ -58,6 +63,42 @@ def _shape(windings):
     return p if p.is_valid else p.buffer(0)
 
 
+def _ags_shape(windings):
+    """Chain the open boundary pieces of an .ags polygon into one ring."""
+    pieces = [list(w) for w in windings if w]
+    ring = pieces.pop(0)
+    while pieces:
+        nxt = next((i for i, w in enumerate(pieces) if w[0][:2] == ring[-1][:2]), None)
+        if nxt is None:
+            nxt = min(range(len(pieces)),
+                      key=lambda i: (pieces[i][0][0] - ring[-1][0]) ** 2 + (pieces[i][0][1] - ring[-1][1]) ** 2)
+        w = pieces.pop(nxt)
+        ring += w[1:] if w[0][:2] == ring[-1][:2] else w
+    pts = [pt[:2] for pt in ring]
+    if pts[0] == pts[-1]:
+        pts = pts[:-1]
+    if len(pts) < 3:
+        return None
+    p = Polygon(pts)
+    return p if p.is_valid else p.buffer(0)
+
+
+def _no_holes(shp):
+    """Split polygons with holes (an .ags winding cannot be a hole) into hole-free parts."""
+    out, todo = [], list(getattr(shp, "geoms", [shp]))
+    while todo:
+        g = todo.pop()
+        if g.geom_type != "Polygon" or g.is_empty:
+            continue
+        if not g.interiors:
+            out.append(g); continue
+        cx = g.interiors[0].centroid.x
+        x0, y0, x1, y1 = g.bounds
+        for half in (box(x0 - 1e-6, y0 - 1e-6, cx, y1 + 1e-6), box(cx, y0 - 1e-6, x1 + 1e-6, y1 + 1e-6)):
+            todo.extend(getattr(g.intersection(half), "geoms", [g.intersection(half)]))
+    return MultiPolygon(out) if out else Polygon()
+
+
 def restore(lat, lon, zones):
     """zones: list of dicts with rect_main, rect_forest (w,s,e,n), keep_main, keep_forest (shapely, lon/lat).
 
@@ -86,7 +127,7 @@ def restore(lat, lon, zones):
         ext = d[d.rfind("."):].lower()
         if ext not in MAIN_EXT:
             continue
-        shp = _shape(windings)
+        shp = _ags_shape(windings) if ext == ".ags" else _shape(windings)
         if shp is None or shp.is_empty:
             continue
         hit = [z for z in zones if shp.intersects(box(*(z["rect_forest"] if ext == ".for" else z["rect_main"])))]
@@ -96,8 +137,11 @@ def restore(lat, lon, zones):
         for z in hit:
             k = z["keep_forest"] if ext == ".for" else z["keep_main"]
             keep = k if keep is None else keep.union(k)
-        if ncoord == 2:
+        if ncoord == 2 and ext != ".agb":
             rest = shp.difference(keep)
+            if ext == ".ags":
+                rest = _no_holes(rest)
+                param = (param & ~0xFF) | 1  # one closed winding, all of it street front
             if not rest.is_empty:
                 emit(d, param, rest); stats["clipped"] += 1
         elif not shp.intersects(keep):

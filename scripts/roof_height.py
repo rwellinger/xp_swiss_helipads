@@ -30,7 +30,8 @@ def point_in_poly(x, y, poly):
     return inside
 
 
-def sample(dsm, poly_wgs):
+def sample(dsm, poly_wgs, holes=(), xy=False):
+    """DSM values inside the polygon; with xy=True also their LV95 pixel centres."""
     arr, x0, y0, sx, sy = dsm
     poly = [to_lv95.transform(lon, lat) for lat, lon in poly_wgs]
     xs = [p[0] for p in poly]; ys = [p[1] for p in poly]
@@ -39,13 +40,15 @@ def sample(dsm, poly_wgs):
     h, w = arr.shape
     c0, c1 = max(c0, 0), min(c1, w); r0, r1 = max(r0, 0), min(r1, h)
     if c0 >= c1 or r0 >= r1:
-        return np.empty(0)
+        return (np.empty(0), np.empty(0), np.empty(0)) if xy else np.empty(0)
     sub = arr[r0:r1, c0:c1]
     cx = x0 + (np.arange(c0, c1) + 0.5) * sx
     cy = y0 - (np.arange(r0, r1) + 0.5) * sy
     gx, gy = np.meshgrid(cx, cy)
     m = point_in_poly(gx, gy, poly)
-    return sub[m]
+    for hole in holes:  # courtyards are not roof
+        m &= ~point_in_poly(gx, gy, [to_lv95.transform(lon, lat) for lat, lon in hole])
+    return (sub[m], gx[m], gy[m]) if xy else sub[m]
 
 
 if __name__ == "__main__":
