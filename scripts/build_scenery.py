@@ -403,15 +403,16 @@ def build_hospital(h, tiles, apt_lines):
     (cx, cy), plen, pwid, heading = (ref["cx"], ref["cy"]), ref["len"], ref["wid"], ref["hdg"]
 
     # Campus buildings sit on the X-Plane ground at their own centroid, the decks on the ground
-    # at the origin; on a slope these differ, so compare in pad-object coordinates.
-    ground_off = {}  # id(b) of a campus building under a pad -> (its ground minus origin ground, pads)
+    # at the origin. On a slope X-Plane's ground at the two points can differ from what we can
+    # compute here by metres (SZBI: roof ended up above the deck, pad hidden inside the building).
+    # So a campus building carrying a pad is placed at the pad origin instead: same ground
+    # reference as the deck, heights straight from swisstopo relative to the pad terrain.
+    under_pad = {}  # id(b) of a campus building under a pad -> pads it carries
     for b in (campus or {}).get("buildings", []):
         fpoly = Polygon([loc.en(*p) for p in b["footprint"]]).buffer(0)
         hit = [rp for rp in rpads if fpoly.intersects(rp["poly"])]
         if hit:
-            fp = b["footprint"]
-            off = xp_ground(sum(p[0] for p in fp) / len(fp), sum(p[1] for p in fp) / len(fp)) - xp_g
-            ground_off[id(b)] = (off, hit)
+            under_pad[id(b)] = hit
 
     body = Mesh()
     for b in h["buildings"]:
@@ -431,8 +432,8 @@ def build_hospital(h, tiles, apt_lines):
         # safety net only around an elevated deck: highest roof under the pad well below the deck
         under = [b["roof_msl"] - terrain for b in h["buildings"]
                  if Polygon([loc.en(*p) for p in b["footprint"]]).buffer(0).intersects(rp["poly"])]
-        under += [b["roof_msl"] - b["terrain_msl"] + ground_off[id(b)][0]
-                  for b in (campus or {}).get("buildings", []) if id(b) in ground_off and any(rp is x for x in ground_off[id(b)][1])]
+        under += [b["roof_msl"] - terrain
+                  for b in (campus or {}).get("buildings", []) if id(b) in under_pad and any(rp is x for x in under_pad[id(b)])]
         gap = rp["deck"] - max(under, default=0.0)
         if gap >= NET_MIN_GAP:
             safety_net(net, pad, rp["deck"])
@@ -475,22 +476,27 @@ def build_hospital(h, tiles, apt_lines):
         campus_areas = campus.get("area", [])
         for b in campus["buildings"]:
             height = b["roof_msl"] - b["terrain_msl"]
-            if id(b) in ground_off:
-                # building (or roof tier) carrying a pad: its roof must stay 0.3 m below that
-                # deck in X-Plane, where it stands on the ground at its own centroid
-                off, hit = ground_off[id(b)]
-                height = min(height, min(rp["deck"] for rp in hit) - 0.3 - off)
-            if height < 2.5:
-                continue  # flat canopies at ground level, underground parts
             fp = b["footprint"]
-            blat = sum(p[0] for p in fp) / len(fp); blon = sum(p[1] for p in fp) / len(fp)
-            bl = Local(blat, blon)
+            if id(b) in under_pad:
+                # building (or roof tier) carrying a pad: placed at the pad origin like the deck,
+                # all y relative to the ground there; roof stays 0.3 m below the deck
+                if height < 2.5:
+                    continue
+                rise = b["terrain_msl"] - terrain   # its ground above the pad ground (swisstopo)
+                height = min(b["roof_msl"] - terrain, min(rp["deck"] for rp in under_pad[id(b)]) - 0.3)
+                blat, blon, bl = olat, olon, loc
+            else:
+                rise = 0.0
+                if height < 2.5:
+                    continue  # flat canopies at ground level, underground parts
+                blat = sum(p[0] for p in fp) / len(fp); blon = sum(p[1] for p in fp) / len(fp)
+                bl = Local(blat, blon)
             if "min_height_m" in b:            # bridges between buildings
-                bot = min(b["min_height_m"], height - 1.0)
+                bot = min(rise + b["min_height_m"], height - 1.0)
             elif b["kind"] == "roof":          # canopy
                 bot = height - 1.0
             else:
-                bot = y_bot
+                bot = y_bot + min(0.0, rise)   # downhill of the pad: walls reach further down
             m = Mesh()
             try:
                 prism(m, [bl.en(*p) for p in fp], height, bot,
