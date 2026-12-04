@@ -1,4 +1,4 @@
-# xp_swiss_helipads
+# Swiss Hospital Helipads
 
 X-Plane 12 scenery pack **CH_Hospital_Helipads**: Swiss hospital helipads (incl. rooftop pads)
 with the surrounding hospital buildings, generated from open data, so HEMS missions
