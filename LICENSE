@@ -1,0 +1,42 @@
+xp_swiss_helipads — licensing
+=============================
+
+Source code
+-----------
+The generator (scripts/, Makefile, docs/) and the hand-written hospital
+definitions (hospitals/<id>_<name>.json) are licensed under the MIT License below.
+
+Data
+----
+The data the generator derives is NOT covered by the MIT License:
+
+- hospitals/<id>.campus.json and the building / pad outlines in the scenery pack
+  are derived from OpenStreetMap: © OpenStreetMap contributors, available under
+  the Open Database License (ODbL), https://www.openstreetmap.org/copyright
+- Roof, deck and terrain heights: free geodata of the Swiss Confederation (OGD),
+  source: Federal Office of Topography swisstopo (swissSURFACE3D, swissALTI3D)
+- The autogen / forest polygons that the pack's DSF re-emits around each hospital
+  come from the X-Plane 12 global scenery (Laminar Research) and keep its terms.
+
+
+MIT License
+
+Copyright (c) 2026 thWelly
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

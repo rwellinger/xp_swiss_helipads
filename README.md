@@ -4,6 +4,12 @@ X-Plane 12 scenery pack **CH_Hospital_Helipads**: Swiss hospital helipads (incl.
 with the surrounding hospital buildings, generated from open data, so HEMS missions
 (e.g. with SimRESC) can actually land at the hospital.
 
+**Download:** the ready-to-use pack is attached to each
+[GitHub release](https://github.com/rwellinger/xp_swiss_helipads/releases) as
+`CH_Hospital_Helipads-<version>.zip`. Unzip it into `Custom Scenery` (or your scenery
+manager's folder) and make sure it is listed **above** `*Global Airports*` in
+`scenery_packs.ini`.
+
 Hospitals:
 - **LSHI – Inselspital Bern** (rooftop pad on Operationstrakt Ost, 50 campus buildings)
 - **LSHA – Kantonsspital Aarau** (rooftop pad H1 + ground pad H2, 38 campus buildings;
@@ -113,7 +119,22 @@ python scripts/build_scenery.py --install "<X-Plane>/xplaunchData/Scenery"
 All objects are forced visible via `sim/require_object`, so the pad building shows up at
 any "world objects" density setting.
 
-## Data licences
+## Release (maintainer, macOS)
+
+```bash
+make help                       # all targets
+make install                    # build + install into $XPLANE_ROOT/xplaunchData/Scenery
+make release VERSION=0.3.0      # build, zip, tag, push, GitHub release (needs gh)
+```
+
+The build needs the local X-Plane 12 global scenery and the swisstopo tiles in `data/`,
+so releases are built locally, not in GitHub Actions. Add a `### What's New in v0.3`
+section to `RELEASE.md` first; `make release` refuses to run without it.
+
+## Licence
+
+Code: MIT, see [`LICENSE`](LICENSE). The derived data keeps its own licences:
+
 
 - OpenStreetMap data © OpenStreetMap contributors, ODbL
 - swisstopo data: free geodata of the Swiss Confederation (OGD), source: Federal Office of Topography swisstopo

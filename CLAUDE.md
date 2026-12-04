@@ -39,6 +39,10 @@ python scripts/fetch_campus.py hospitals/<id>_<name>.json   # --refresh to re-qu
 python scripts/build_scenery.py --install "$XPLANE_ROOT/xplaunchData/Scenery"   # then activate in xplaunch
 ```
 
+`make help` lists the Makefile wrappers (`make install`, `make release VERSION=x.y.z`): releases are
+built locally (needs the X-Plane global scenery + `data/`) and uploaded with `gh release create`;
+the ZIP carries the pack plus `RELEASE.md` and `LICENSE`. Current version in `VERSION.txt`.
+
 **Onboarding a new hospital / helipad: follow [`docs/add_new_helipad.md`](docs/add_new_helipad.md).**
 
 ## Data layout
