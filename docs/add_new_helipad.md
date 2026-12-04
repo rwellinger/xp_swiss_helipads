@@ -81,7 +81,8 @@ and helipad `102` lines within ~1 km of that location.
    objects at an old site stay (they live in the Global Airports DSF, outside our exclusions);
    tell the user.
 5. **Id.** File and airport id: the ICAO-style code of the heliport if there is one (`LSHx`);
-   otherwise ask the user. The id names the files (`hospitals/<id>_<name>.json`,
+   otherwise ask the user. Made-up ids have 4 characters: the GTN waypoint names in `user.wpt`
+   are `<id>` and `<id><pad>` (e.g. `LSHKH2`), at most 6 characters. The id names the files (`hospitals/<id>_<name>.json`,
    `hospitals/<id>.campus.json`, `objects/<id>_*.obj`).
 
 ## 3. swisstopo heights
@@ -124,7 +125,7 @@ Copy the closest reference (table at the top). Fields:
 | `base_below_ground_m` | `10.0` (walls reach below ground to hide terrain mismatch) |
 | `buildings` | see below |
 | `campus.osm_areas`, `campus.skip_buildings` | step 2.3; OSM ids to leave out |
-| `exclude` | `{"buildings_margin_m": 8, "trees_radius_m": 120}` unless there is a reason |
+| `exclude` | `{"buildings_margin_m": 8, "trees_radius_m": 120}` unless there is a reason; optional `ground_clear_m` (default 20): no autogen within this radius of a ground pad |
 
 **The pad building — two ways, both in use:**
 
@@ -184,7 +185,8 @@ The user activates `CH_Hospital_Helipads` in xplaunch (macOS) and starts at `<id
   roof (= a building roof above the deck; check the roof cap and the X-Plane ground offset).
 - Pad building and campus buildings are all there; nothing floats or sinks.
 - Autogen around the hospital is intact (no meadow beyond the campus).
-- No trees in the approach (radius `trees_radius_m` around the pad).
+- No trees in the approach: no forest within `trees_radius_m` of the pad, and at a ground pad
+  no autogen (houses with their trees) within `ground_clear_m` (SLAU: pad outside the hospital area).
 - With a Gateway replacement: only one heliport of that name in the map.
 
 Afterwards read `$XPLANE_ROOT/Log.txt` (written in full only after X-Plane quits) for

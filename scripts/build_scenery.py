@@ -110,14 +110,26 @@ def write_png(path, rgb):
 
 
 DECK_MARGIN = 1.0  # meters of grating around the pad in the deck quadrant
+# Facade (lower half of the texture, v 0..0.5). Two styles: A = classic hospital block
+# (concrete spandrels, window rows with louvre blinds), B = newer glass curtain wall.
+# - far LOD ("zebra"): one u per wall, floors as horizontal bands keyed to the height above
+#   ground; two narrow columns at u 0..1/16, v WALL_V0..WALL_V1 covering FACADE_SPAN metres
+# - near LOD: walls split into BAY_W bays x storeys, each quad maps one tile: per style a
+#   storey tile (v 0.25..0.5) and a ground-floor tile (v 0..0.25), u from TILE_U
 WALL_V0, WALL_V1 = 0.01, 0.49
-FACADE_Y0, FACADE_SPAN = -15.0, 90.0  # facade band covers -15 m .. +75 m above ground
-STYLE_U = (0.25, 0.75)                # two facade styles: left / right half of the band
+FACADE_Y0, FACADE_SPAN = -15.0, 90.0  # zebra band covers -15 m .. +75 m above ground
+STYLE_U = (1 / 64, 3 / 64)            # zebra columns, style A / B
+TILE_U = ((1 / 16, 1 / 16 + 480 / 1024), (1 / 16 + 480 / 1024, 1.0))  # tile columns A / B
+TILE_V_STOREY, TILE_V_GROUND = (0.25, 0.5), (0.0, 0.25)
+BAY_W = 6.0                           # tile width: two window bays (m)
+FLOOR_H, GROUND_H = 3.8, 4.2          # storey / ground floor height (m)
+LOD_NEAR, LOD_FAR = 1500, 20000       # campus OBJs: detailed facade up to LOD_NEAR, zebra beyond
 ROOF_UV = (0.75, 0.875)               # flat roof colour (upper half of the roof quadrant)
 NET_U, NET_V = (0.5, 1.0), (0.5, 0.75)  # safety-net tile (lower half of the roof quadrant)
 NET_WIDTH, NET_SEG = 1.5, 2.0         # helideck perimeter net: width, panel length (m)
 NET_MIN_GAP = 1.0                     # draw the net only if the deck is this far above the roof
 GROUND_PAD_CLEAR = 0.10               # ground pad slab: top above the highest X-Plane ground under it
+GROUND_CLEAR_M = 20.0                  # ground pad: no autogen within this radius (exclude.ground_clear_m)
 
 
 def facade_height(v):
@@ -215,18 +227,74 @@ def make_texture(path, deck_len, deck_wid, ground=None):
     # roof quadrant (u 0.5..1, v 0.5..1): upper half flat roof, lower half safety-net panel
     img[0:half // 2, half:, :3] = (112, 112, 108)
     img[half // 2:half, half:] = net_panel(half // 2, half)
-    # facade band (v 0..0.5 -> rows 512..1023), floors keyed to height above ground
+    # zebra columns (far LOD): floors keyed to the height above ground
+    za, zb = (0, TEX // 32), (TEX // 32, TEX // 16)   # around STYLE_U[0] / STYLE_U[1]
     for row in range(half, TEX):
         hgt = facade_height(1 - (row + 0.5) / TEX)
-        f = hgt % 3.8
-        # style A (left): beige concrete with ribbon windows
-        img[row, :half, :3] = (60, 72, 84) if f > 2.2 else (196, 192, 184)
-        # style B (right): glass curtain wall with light floor slabs
-        img[row, half:, :3] = (205, 208, 210) if f < 0.5 else (88, 104, 118)
-        if 0 <= hgt < 4.2:  # ground floor: darker, taller glazing
-            img[row, :half, :3] = (70, 78, 86) if f > 0.6 else (170, 166, 158)
-            img[row, half:, :3] = (70, 82, 92) if f > 0.4 else (190, 192, 194)
+        f = (hgt - GROUND_H) % FLOOR_H if hgt >= GROUND_H else hgt
+        img[row, za[0]:za[1], :3] = (60, 72, 84) if f > 1.0 else (196, 192, 184)
+        img[row, zb[0]:zb[1], :3] = (205, 208, 210) if f < 0.45 else (88, 104, 118)
+        if 0 <= hgt < GROUND_H:
+            img[row, za[0]:za[1], :3] = (70, 78, 86) if 0.3 < hgt < 3.5 else (170, 166, 158)
+            img[row, zb[0]:zb[1], :3] = (70, 82, 92) if hgt < 3.8 else (190, 192, 194)
+    # tiles (near LOD)
+    for s, (u0, u1) in enumerate(TILE_U):
+        c0, c1 = round(u0 * TEX), round(u1 * TEX)
+        for ground, (v0, v1) in ((False, TILE_V_STOREY), (True, TILE_V_GROUND)):
+            r0, r1 = round((1 - v1) * TEX), round((1 - v0) * TEX)
+            img[r0:r1, c0:c1, :3] = facade_tile(s, ground, r1 - r0, c1 - c0)
     write_png(path, img)
+
+
+def facade_tile(style, ground, h, w):
+    """One facade tile (h x w px RGB): BAY_W wide, one storey (FLOOR_H) or the ground floor
+    (GROUND_H) high. Image row 0 = top of the storey. Rendered at 2x and averaged."""
+    H = GROUND_H if ground else FLOOR_H
+    n, m = 2 * h, 2 * w
+    yy, xx = np.mgrid[0:n, 0:m]
+    x = (xx + 0.5) / m * BAY_W                 # metres from the left tile edge
+    y = H - (yy + 0.5) / n * H                 # metres above the storey floor
+    img = np.empty((n, m, 3), float)
+    rng = np.random.default_rng(7 + 2 * style + ground)
+    bay = (x // (BAY_W / 2)).astype(int)       # two bays per tile
+    bx = x % (BAY_W / 2)                       # position within the bay
+    if style == 0:
+        # A: light concrete, punched windows in rows, white frames, louvre blinds
+        img[:] = (200, 196, 188)
+        img[np.abs(bx - BAY_W / 4) > BAY_W / 4 - 0.12] = (184, 180, 172)   # pilaster joint
+        img[y < 0.12] = (150, 147, 140)                                   # slab shadow
+        wy0, wy1 = (0.35, 3.45) if ground else (0.95, 2.95)
+        ww = 2.5 if ground else 2.3
+        win = (np.abs(bx - BAY_W / 4) <= ww / 2) & (y >= wy0) & (y <= wy1)
+        frame = win & ((np.abs(np.abs(bx - BAY_W / 4) - ww / 2) < 0.07) | (y - wy0 < 0.07)
+                       | (wy1 - y < 0.07) | (np.abs(bx - BAY_W / 4) < 0.04))
+        glass = win & ~frame
+        shade = 0.85 + 0.25 * (y - wy0) / (wy1 - wy0)                    # sky reflection
+        img[glass] = np.array((52, 66, 80)) * shade[glass][:, None]
+        img[frame] = (222, 222, 218)
+        img[(y > wy0) & (y < wy0 + 0.05) & win] = (110, 108, 104)       # sill shadow
+        if not ground:                                                    # blind in one bay
+            blind = glass & (bay == 0) & (y > wy1 - 0.9)
+            img[blind] = np.where((np.mod(y[blind], 0.12) < 0.05)[:, None], (150, 150, 140), (176, 174, 164))
+    else:
+        # B: glass curtain wall, light slab band, mullions every 1.5 m (ground floor 2 m)
+        img[:] = (84, 102, 118)
+        img *= 0.92 + 0.16 * ((y / H) ** 1.5)[..., None]                  # reflection gradient
+        panel = (x // (2.0 if ground else 1.5)).astype(int)
+        tint = rng.normal(0, 0.04, panel.max() + 1)
+        img *= (1 + tint[panel])[..., None]
+        if not ground:                                                    # inner blinds, 1 panel
+            img[(panel == 2) & (y > 1.6) & (y < H - 0.5)] = (128, 136, 140)
+        mull = np.abs(np.mod(x + 0.04, 2.0 if ground else 1.5) - 0.04) < 0.05
+        img[mull] = (190, 195, 200)
+        slab = (y > H - 0.45) if not ground else (y > H - 0.35)
+        img[slab] = (210, 212, 214)
+        img[y < 0.06] = (170, 172, 174)
+        if ground:
+            img[(y > 2.8) & (y < 2.86)] = (190, 195, 200)                # transom
+    img *= 1 + rng.normal(0, 0.015, (n, m))[..., None]
+    img = img.reshape(h, 2, w, 2, 3).mean(axis=(1, 3))
+    return np.clip(img, 0, 255).astype(np.uint8)
 
 
 # ---------------------------------------------------------------- OBJ
@@ -255,7 +323,52 @@ def clean(poly):
     return out
 
 
-def prism(mesh, poly_en, y_top, y_bot, style_u=STYLE_U[0], bottom=False, holes=()):
+def storey_slices(y_bot, y_top):
+    """Split a wall's height into (y0, y1, v0, v1) pieces: below ground a plain plinth
+    (v None), above it the ground floor and the storeys, v within their tile."""
+    out = []
+    if y_bot < 0:
+        out.append((y_bot, min(0.0, y_top), None, None))
+    lo, f0, gnd = max(0.0, y_bot), 0.0, True
+    while f0 < y_top:
+        f1 = f0 + (GROUND_H if gnd else FLOOR_H)
+        a, b = max(f0, lo), min(f1, y_top)
+        if b - a > 0.01:
+            tv0, tv1 = TILE_V_GROUND if gnd else TILE_V_STOREY
+            dv = 1.5 / TEX
+            t = lambda yy: tv0 + dv + (yy - f0) / (f1 - f0) * (tv1 - tv0 - 2 * dv)
+            out.append((a, b, t(a), t(b)))
+        f0, gnd = f1, False
+    return out
+
+
+def wall_detail(mesh, p1, p2, y_bot, y_top, style, seed):
+    """Near-LOD wall: BAY_W bays x storeys, each quad one facade tile (mirrored at random)."""
+    (e1, n1), (e2, n2) = p1, p2
+    d = math.dist(p1, p2) or 1
+    nx, nz = (n2 - n1) / d, (e2 - e1) / d
+    k = max(1, round(d / BAY_W))
+    frac = min(1.0, d / BAY_W) if k == 1 else 1.0   # short wall: part of a tile, not squeezed
+    U0, U1 = TILE_U[style]; du = 1.5 / TEX
+    ua, ub = U0 + du, U0 + (U1 - U0) * frac - du
+    slices = storey_slices(y_bot, y_top)
+    for j in range(k):
+        t0, t1 = j / k, (j + 1) / k
+        a = (e1 + (e2 - e1) * t0, n1 + (n2 - n1) * t0)
+        b = (e1 + (e2 - e1) * t1, n1 + (n2 - n1) * t1)
+        for si, (y0, y1, v0, v1) in enumerate(slices):
+            if v0 is None:   # plinth below ground
+                uv0 = uv1 = ROOF_UV
+                verts = [(a[0], y0, -a[1], nx, 0, nz, *uv0), (b[0], y0, -b[1], nx, 0, nz, *uv0),
+                         (b[0], y1, -b[1], nx, 0, nz, *uv1), (a[0], y1, -a[1], nx, 0, nz, *uv1)]
+            else:
+                l, r = (ub, ua) if hash((seed, j, si)) % 3 == 0 else (ua, ub)
+                verts = [(a[0], y0, -a[1], nx, 0, nz, l, v0), (b[0], y0, -b[1], nx, 0, nz, r, v0),
+                         (b[0], y1, -b[1], nx, 0, nz, r, v1), (a[0], y1, -a[1], nx, 0, nz, l, v1)]
+            mesh.add(verts, [(0, 2, 1), (0, 3, 2)])
+
+
+def prism(mesh, poly_en, y_top, y_bot, style=0, bottom=False, holes=(), detail=True, seed=0):
     poly = ccw(clean(poly_en))
     if holes:  # courtyards: constrained triangulation of the polygon with holes
         holes = [ccw(clean(h))[::-1] for h in holes]  # clockwise -> walls face the courtyard
@@ -270,8 +383,12 @@ def prism(mesh, poly_en, y_top, y_bot, style_u=STYLE_U[0], bottom=False, holes=(
     else:
         roof_pts, tris = poly, triangulate(poly)  # raises on broken footprints before anything is added
     vb, vt = wall_v(y_bot), wall_v(y_top)
+    style_u = STYLE_U[style]
     for ring in [poly, *holes]:
         for i in range(len(ring)):
+            if detail:
+                wall_detail(mesh, ring[i], ring[(i + 1) % len(ring)], y_bot, y_top, style, seed + i)
+                continue
             (e1, n1), (e2, n2) = ring[i], ring[(i + 1) % len(ring)]
             d = math.dist(ring[i], ring[(i + 1) % len(ring)]) or 1
             nx, nz = (n2 - n1) / d, (e2 - e1) / d   # outward normal (east, south)
@@ -316,17 +433,26 @@ def safety_net(mesh, pad, y_deck):
                      [(0, 2, 1), (0, 3, 2)])
 
 
-def write_obj(path, tex_name, body, deck=None, net=None):
-    deck = deck or Mesh(); net = net or Mesh()
-    allv = body.vt + deck.vt + net.vt
-    idx = (body.idx + [i + len(body.vt) for i in deck.idx]
-           + [i + len(body.vt) + len(deck.vt) for i in net.idx])
+def write_obj(path, tex_name, body, deck=None, net=None, far=None):
+    """far: low-detail body (zebra facade) -> body is drawn up to LOD_NEAR, far beyond.
+    Only for campus buildings: a pad OBJ (hard deck) keeps one LOD at every distance."""
+    deck = deck or Mesh(); net = net or Mesh(); far = far or Mesh()
+    allv = body.vt + deck.vt + net.vt + far.vt
+    o_deck = len(body.vt); o_net = o_deck + len(deck.vt); o_far = o_net + len(net.vt)
+    idx = (body.idx + [i + o_deck for i in deck.idx] + [i + o_net for i in net.idx]
+           + [i + o_far for i in far.idx])
     lines = ["I", "800", "OBJ", "", f"TEXTURE {tex_name}", f"POINT_COUNTS {len(allv)} 0 0 {len(idx)}", ""]
     lines += ["VT %.3f %.3f %.3f %.3f %.3f %.3f %.5f %.5f" % v for v in allv]
     for k in range(0, len(idx) - len(idx) % 10, 10):
         lines.append("IDX10 " + " ".join(map(str, idx[k:k + 10])))
     for k in range(len(idx) - len(idx) % 10, len(idx)):
         lines.append(f"IDX {idx[k]}")
+    if far.idx:
+        start = len(body.idx) + len(deck.idx) + len(net.idx)
+        lines += ["", f"ATTR_LOD 0 {LOD_NEAR}", "ATTR_no_cull", f"TRIS 0 {len(body.idx)}",
+                  f"ATTR_LOD {LOD_NEAR} {LOD_FAR}", "ATTR_no_cull", f"TRIS {start} {len(far.idx)}", ""]
+        path.write_text("\n".join(lines), encoding="ascii")
+        return
     lines += ["", "ATTR_no_cull", f"TRIS 0 {len(body.idx)}"]
     if deck.idx:
         lines += ["ATTR_hard concrete", f"TRIS {len(body.idx)} {len(deck.idx)}"]
@@ -497,18 +623,19 @@ def build_hospital(h, tiles, apt_lines):
                 bot = height - 1.0
             else:
                 bot = y_bot + min(0.0, rise)   # downhill of the pad: walls reach further down
-            m = Mesh()
+            m, mf = Mesh(), Mesh()   # near: facade tiles; far: zebra
+            args = dict(style=b["osm"] % 2, bottom=bot > 0, seed=b["osm"],
+                        holes=[[bl.en(*p) for p in hole] for hole in b.get("holes", [])])
             try:
-                prism(m, [bl.en(*p) for p in fp], height, bot,
-                      style_u=STYLE_U[b["osm"] % 2], bottom=bot > 0,
-                      holes=[[bl.en(*p) for p in hole] for hole in b.get("holes", [])])
+                prism(m, [bl.en(*p) for p in fp], height, bot, detail=b["kind"] != "roof", **args)
+                prism(mf, [bl.en(*p) for p in fp], height, bot, detail=False, **args)
             except RuntimeError:
                 print(f"  skip {b['osm']} {b['name']}: footprint not triangulable")
                 continue
             name = (f"objects/{hid}_r{b['osm']}_{b['rel_ring']}" if "rel_ring" in b
                     else f"objects/{hid}_b{b['osm']}")
             name += f"_p{b['part']}.obj" if "part" in b else ".obj"
-            write_obj(OUT / name, f"{hid}.png", m)
+            write_obj(OUT / name, f"{hid}.png", m, far=mf)
             t["objs"].append((name, blon, blat))
             campus_fps.append(fp)
             n_campus += 1
@@ -523,6 +650,11 @@ def build_hospital(h, tiles, apt_lines):
     shapes += [Polygon([loc.en(*p) for p in fp]) for fp in campus_fps]
     shapes += [Polygon([loc.en(*p) for p in a]) for a in campus_areas]
     keep_m = unary_union([s.buffer(0) for s in shapes]).buffer(mg)
+    # ground pads: no autogen (its houses and trees) within ground_clear_m of the pad centre.
+    # trees_radius_m only removes forest polygons; autogen blocks carry their own trees, and
+    # a ground pad outside the hospital area (SLAU) otherwise sits in restored autogen.
+    gc = h["exclude"].get("ground_clear_m", GROUND_CLEAR_M)
+    keep_m = unary_union([keep_m] + [Point(g["cx"], g["cy"]).buffer(gc) for g in gpads])
     keep_f = unary_union([keep_m] + [Point(p["cx"], p["cy"]).buffer(tr) for p in apads])
     to_ll = lambda c: np.column_stack([loc.lon0 + c[:, 0] / loc.mlon, loc.lat0 + c[:, 1] / loc.mlat])
     keep_main = shapely.transform(keep_m, to_ll)
@@ -545,6 +677,10 @@ def build_hospital(h, tiles, apt_lines):
     ]
     if "icao_code" in apt:
         apt_lines.append(f"1302 icao_code {apt['icao_code']}")
+    elif apt.get("id", hid) != hid:
+        # replaced Gateway heliport without an ICAO code (STRI = XLS000O): our made-up id as
+        # local code, so it can still be found by the id used in user.wpt and the README
+        apt_lines.append(f"1302 local_code {hid}")
     for rp in rpads:
         rlat, rlon = loc.ll(rp["cx"], rp["cy"])
         apt_lines.append(f"102 {rp['name']} {rlat:.8f} {rlon:.8f} {rp['hdg']:.2f} {rp['len']:.2f} {rp['wid']:.2f} "
@@ -557,13 +693,52 @@ def build_hospital(h, tiles, apt_lines):
     apt_lines.append("")
     print(f"{hid}: X-Plane ground {xp_g:.1f} m, deck {deck_agl:.1f} m AGL -> {deck_msl:.1f} m ({elev_ft} ft), "
           f"pad {plen:.1f} x {pwid:.1f} m, hdg {heading:.1f}, deck snapped {snap:+.3f} m to the apt.dat feet")
-    return {"id": hid, "apt_id": apt.get("id", hid), "icao": apt.get("icao_code", ""),
+    # GTN user waypoints: one per pad at its centre (all pads, in apt.dat order)
+    wpts = [(rp["name"], *loc.ll(rp["cx"], rp["cy"])) for rp in rpads] \
+        + [(gp["name"], *loc.ll(gp["cx"], gp["cy"])) for gp in gpads]
+    return {"id": hid, "apt_id": apt.get("id", hid), "wpts": wpts,
+            "icao": apt.get("icao_code", "") or (hid if apt.get("id", hid) != hid else ""),
             "gateway_status": apt.get("gateway_status", ""),
             "name": h["name"], "city": h["city"], "lat": plat, "lon": plon,
             "pads": [f"{rp['name']} rooftop {rp['len']:.0f} x {rp['wid']:.0f} m, deck {rp['deck']:.1f} m AGL "
                      f"({round((xp_g + rp['deck']) * 3.28084)} ft MSL)" for rp in rpads]
                     + [f"{gp['name']} ground" for gp in h.get("ground_pads", [])],
             "buildings": n_campus + len(h["buildings"])}
+
+
+GTN_TRANSLIT = str.maketrans({"Ä": "AE", "Ö": "OE", "Ü": "UE", "À": "A", "Â": "A", "Ç": "C",
+                              "É": "E", "È": "E", "Ê": "E", "Ë": "E", "Î": "I", "Ï": "I", "Ô": "O",
+                              "Û": "U", "Ù": "U", "-": " ", ".": " "})
+
+
+def gtn_text(s, n):
+    """Upper-case A-Z, 0-9, space; at most n characters (Garmin user waypoint comment rules)."""
+    s = s.upper().translate(GTN_TRANSLIT)
+    s = "".join(c for c in s if c.isascii() and (c.isalnum() or c == " "))
+    return " ".join(s.split())[:n].rstrip()
+
+
+def write_user_wpt(path, heliports):
+    """Garmin GTN user waypoint file (TDS GTNXi, RealityXP GTN, real GTN via SD card).
+
+    Garmin 190-01007-F0 ch. 3: CSV rows `name,comment,lat,lon` without header; name up to 6
+    used characters (capitals, digits), comment up to 25 (capitals, digits, space, /), lat/lon
+    decimal degrees. Name: the pack id for H1 (or a hospital's only pad), id + pad name for the
+    others (LSHKH2). Our ids exist only in X-Plane's apt.dat, which the GTN does not read.
+    """
+    rows, seen = [], set()
+    for x in heliports:
+        for i, (pad, lat, lon) in enumerate(x["wpts"]):
+            name = x["id"] if i == 0 else f"{x['id']}{pad}"
+            if len(name) > 6 or not name.isalnum() or name in seen:
+                sys.exit(f"{x['id']}: GTN waypoint name {name!r} too long, invalid or duplicate")
+            seen.add(name)
+            hosp = x["name"][4:] if x["name"].startswith("[H] ") else x["name"]
+            suffix = f" {pad}" if len(x["wpts"]) > 1 else ""
+            rows.append(f"{name},{gtn_text(hosp, 25 - len(suffix))}{suffix},{lat:.6f},{lon:.6f}")
+    # the GTN expects a carriage return after each row; the units run on Windows
+    path.write_text("\r\n".join(rows) + "\r\n", encoding="ascii", newline="")
+    return len(rows)
 
 
 def write_readme(path, heliports):
@@ -586,11 +761,11 @@ def write_readme(path, heliports):
         "",
         f"## Heliports ({len(heliports)})",
         "",
-        "| Airport ID / ICAO | Hospital | City | Pad position | Pads | Buildings | Gateway |",
+        "| Airport ID / code | Hospital | City | Pad position | Pads | Buildings | Gateway |",
         "|---|---|---|---|---|---|---|",
         *rows,
         "",
-        "Airport ID is what to enter in the X-Plane map / flight configuration; start at pad `H1`.",
+        "Airport ID or code (ICAO, or our local code) is what to enter in the X-Plane map; start at pad `H1`.",
         "\"Replaces\" means the heliport exists in X-Plane's Global Airports (Gateway), but at an old",
         "site or without the rooftop deck; the pack reuses its id, so only one heliport of that name",
         "appears, at the correct place.",
@@ -600,6 +775,22 @@ def write_readme(path, heliports):
         "- Put this folder into `Custom Scenery` (or activate it in your scenery manager).",
         "- It must be listed **above** `*Global Airports*` and other overlay packs in",
         "  `scenery_packs.ini`, otherwise the exclusion zones and Gateway replacements do not work.",
+        "",
+        "## Finding the heliports in the GPS",
+        "",
+        "Ids without an official ICAO code (e.g. `SEBU`) are made up for this pack. X-Plane's own",
+        "GPS units, FMS and map read the pack's apt.dat and find every heliport by its airport id.",
+        "A GTN 750/650 add-on (TDS GTNXi, RealityXP GTN) uses its own Garmin/Navigraph database",
+        "instead and does not know these ids; import `user.wpt` from this folder as user waypoints:",
+        "",
+        "- TDS GTNXi: copy `user.wpt` to `C:\\ProgramData\\TDS\\GTNXi\\`, then on the unit",
+        "  Home > Waypoints > Import Waypoints.",
+        "- RealityXP GTN: copy it into the Garmin trainer's user waypoint folder (depends on the",
+        "  trainer version, see the RealityXP manual) and import it on the unit.",
+        "",
+        "One waypoint per pad at its centre: the pack id for the first pad (`LSHI`), the id plus",
+        "the pad name for further pads (`LSHKH2`). A waypoint within ~100 m of an existing user",
+        "waypoint is not imported again: the GTN keeps the existing one with its name.",
         "",
         "## Data sources and licences",
         "",
@@ -626,6 +817,7 @@ def main():
         heliports.append(build_hospital(json.loads(f.read_text(encoding="utf-8")), tiles, apt))
     apt.append("99")
     write_readme(OUT / "README.md", heliports)
+    print(f"user.wpt: {write_user_wpt(OUT / 'user.wpt', heliports)} GTN user waypoints")
     (OUT / "Earth nav data" / "apt.dat").write_text("\n".join(apt) + "\n", encoding="utf-8")
 
     for (lat, lon), t in tiles.items():

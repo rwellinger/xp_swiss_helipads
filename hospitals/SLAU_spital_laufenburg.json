@@ -1,0 +1,27 @@
+{
+  "id": "SLAU",
+  "name": "[H] Spital Laufenburg",
+  "city": "Laufenburg",
+  "sources": {
+    "pad": "OSM way 681071294 (ground H1)",
+    "building": "no pad building (ground pads only)",
+    "heights": "swisstopo swissSURFACE3D 2647-1268 (2020) (newest flight), swissALTI3D terrain 310.8 m",
+    "campus": "OSM way 681071295 (amenity=hospital)",
+    "id": "no ICAO code known (OSM, Gateway); SLAU = Spital Laufenburg"
+  },
+  "terrain_msl": 310.8,
+  "ground_pads": [
+    {
+      "name": "H1",
+      "marking": "h",
+      "polygon": [[47.5620661, 8.0631252], [47.5620513, 8.063241], [47.561991, 8.063224], [47.5620058, 8.0631082]]
+    }
+  ],
+  "base_below_ground_m": 10.0,
+  "buildings": [],
+  "campus": {
+    "osm_areas": [681071295],
+    "skip_buildings": []
+  },
+  "exclude": {"buildings_margin_m": 8, "trees_radius_m": 120}
+}

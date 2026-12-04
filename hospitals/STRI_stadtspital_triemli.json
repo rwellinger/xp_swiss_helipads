@@ -1,0 +1,36 @@
+{
+  "id": "STRI",
+  "name": "[H] Stadtspital Triemli",
+  "city": "Zurich",
+  "apt": {
+    "id": "XLS000O",
+    "gateway_status": "same site, no rooftop deck (3D only parking items)"
+  },
+  "sources": {
+    "pad": "OSM way 23454704 (rooftop H1 'Dachlandeplatz Triemli'), OSM way 212508231 (ground H2)",
+    "building": "OSM way 402680307 Haus 3 (pad building, drawn as campus building)",
+    "heights": "swisstopo swissSURFACE3D 2679-1246/2680-1246 (2024) (newest flight), swissALTI3D terrain 460.9 m",
+    "campus": "OSM way 555945140",
+    "apt": "replaces X-Plane Gateway heliport XLS000O",
+    "id": "no ICAO code known (OSM, Gateway); STRI = Stadtspital Triemli; airport id XLS000O kept from the Gateway"
+  },
+  "pad": {
+    "polygon": [[47.3665994, 8.4973231], [47.3664613, 8.4973921], [47.3665076, 8.4975939], [47.3666457, 8.4975258]],
+    "deck_msl": 512.25,
+    "terrain_msl": 460.9
+  },
+  "ground_pads": [
+    {
+      "name": "H2",
+      "marking": "cross",
+      "polygon": [[47.3660258, 8.4990888], [47.3659253, 8.4991386], [47.3659587, 8.4992857], [47.3660256, 8.4992526], [47.3660439, 8.4992435], [47.3660559, 8.4992375], [47.36606, 8.4992355]]
+    }
+  ],
+  "base_below_ground_m": 10.0,
+  "buildings": [],
+  "campus": {
+    "osm_areas": [555945140],
+    "skip_buildings": [832298709, 1263279303]
+  },
+  "exclude": {"buildings_margin_m": 8, "trees_radius_m": 120}
+}

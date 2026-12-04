@@ -1,0 +1,29 @@
+{
+  "id": "LSHZ",
+  "name": "[H] Universitatsspital Zurich",
+  "city": "Zurich",
+  "apt": {
+    "id": "XLS000W",
+    "icao_code": "LSHZ",
+    "gateway_status": "same site, 2D only, no rooftop deck"
+  },
+  "sources": {
+    "pad": "OSM way 117438991 (rooftop helipad)",
+    "building": "OSM way 335610822 (pad building, drawn as campus building)",
+    "heights": "swisstopo swissSURFACE3D 2684-1247 (2024) (newest flight), swissALTI3D terrain 457.4 m",
+    "campus": "OSM way 612288154",
+    "apt": "replaces X-Plane Gateway heliport XLS000W (icao_code LSHZ)"
+  },
+  "pad": {
+    "polygon": [[47.376969, 8.5509682], [47.3768753, 8.5511073], [47.376969, 8.5512449], [47.3770626, 8.5511058]],
+    "deck_msl": 478.07,
+    "terrain_msl": 457.4
+  },
+  "base_below_ground_m": 10.0,
+  "buildings": [],
+  "campus": {
+    "osm_areas": [612288154],
+    "skip_buildings": [335198277, 335198280, 335198282, 914770859, 999963897, 999963898, 1220331241, 1331121017, 1331121018]
+  },
+  "exclude": {"buildings_margin_m": 8, "trees_radius_m": 120}
+}

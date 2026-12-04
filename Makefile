@@ -34,7 +34,7 @@ help:
 	@echo "  build                   Build build/$(PACK)/ incl. ABOUT.pdf"
 	@echo "  about                   Render only build/$(PACK)/ABOUT.pdf (scripts/make_about.py)"
 	@echo "  install                 Build + install into INSTALL_DIR ($(INSTALL_DIR))"
-	@echo "  zip                     Build + package $(ZIP) (pack + RELEASE.md + LICENSE + ABOUT.pdf)"
+	@echo "  zip                     Build + package $(ZIP) (pack incl. user.wpt + RELEASE.md + LICENSE + ABOUT.pdf)"
 	@echo "  release VERSION=x.y.z   Build, zip, commit VERSION.txt, tag, push, GitHub release (ZIP as only asset)"
 	@echo "  cleanup-tags            Prune local tags removed on origin"
 	@echo "  clean                   Remove build/ and vendor/"

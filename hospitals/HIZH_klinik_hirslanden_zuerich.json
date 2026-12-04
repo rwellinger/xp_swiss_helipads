@@ -1,0 +1,24 @@
+{
+  "id": "HIZH",
+  "name": "[H] Klinik Hirslanden Zurich",
+  "city": "Zurich",
+  "sources": {
+    "pad": "OSM way 508225866 (rooftop helipad)",
+    "building": "OSM relation 5409933 (pad building, outer way 125413727, drawn as campus building)",
+    "heights": "swisstopo swissSURFACE3D 2685-1245 (2024) (newest flight), swissALTI3D terrain 483.8 m",
+    "campus": "OSM way 671786199",
+    "id": "no ICAO code known (OSM, Gateway); HIZH = Hirslanden Zurich"
+  },
+  "pad": {
+    "polygon": [[47.3514411, 8.5758874], [47.351427, 8.5758941], [47.3513425, 8.5759338], [47.3513458, 8.5759491], [47.3513698, 8.5760605], [47.351374, 8.5760795], [47.3514726, 8.5760331]],
+    "deck_msl": 503.82,
+    "terrain_msl": 483.8
+  },
+  "base_below_ground_m": 10.0,
+  "buildings": [],
+  "campus": {
+    "osm_areas": [671786199],
+    "skip_buildings": []
+  },
+  "exclude": {"buildings_margin_m": 8, "trees_radius_m": 120}
+}

@@ -1,0 +1,27 @@
+{
+  "id": "SMUR",
+  "name": "[H] Spital Muri",
+  "city": "Muri AG",
+  "sources": {
+    "pad": "OSM way 207364423 (ground H1)",
+    "building": "no pad building (ground pads only)",
+    "heights": "swisstopo swissSURFACE3D 2667-1236 (2020) (newest flight), swissALTI3D terrain 473.5 m",
+    "campus": "OSM way 397457143 (amenity=hospital)",
+    "id": "no ICAO code known (OSM, Gateway); SMUR = Spital Muri"
+  },
+  "terrain_msl": 473.5,
+  "ground_pads": [
+    {
+      "name": "H1",
+      "marking": "cross",
+      "polygon": [[47.2782772, 8.3308109], [47.2782062, 8.3308676], [47.2781658, 8.3307577], [47.2782368, 8.330701]]
+    }
+  ],
+  "base_below_ground_m": 10.0,
+  "buildings": [],
+  "campus": {
+    "osm_areas": [397457143],
+    "skip_buildings": []
+  },
+  "exclude": {"buildings_margin_m": 8, "trees_radius_m": 120}
+}

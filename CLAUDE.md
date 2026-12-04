@@ -30,7 +30,7 @@ User-facing docs: `README.md`.
 | `scripts/fetch_campus.py` | OSM Overpass (campus buildings) + DSM roof heights + swissALTI3D terrain → `hospitals/<id>.campus.json` |
 | `scripts/xp_mesh_height.py` | X-Plane ground height from the elevation raster in the global scenery DSF (via DSFTool); defines `DSFTOOL`, `XPLANE_ROOT`, `tile_dsf()` |
 | `scripts/autogen_restore.py` | Re-emits global autogen/forest polygons that our exclusions would remove, with the hospital keep-out area clipped out |
-| `scripts/build_scenery.py` | Builds `build/CH_Hospital_Helipads/` (apt.dat, OBJs, overlay DSF via `DSFTool --text2dsf`); `--install <Custom Scenery dir>` |
+| `scripts/build_scenery.py` | Builds `build/CH_Hospital_Helipads/` (apt.dat, OBJs, overlay DSF via `DSFTool --text2dsf`, `user.wpt` = Garmin GTN user waypoints per pad); `--install <Custom Scenery dir>` |
 
 Typical run:
 
@@ -70,6 +70,11 @@ photo from the pinned `xp_wellys_about` tag `ABOUT_VERSION`). Current version in
   pad centre. On slopes these differ by a metre or more, so the roof cap for buildings under the pad
   must include that ground offset (LSHN: roof was 0.7 m above the deck, helicopter sank in).
 - X-Plane drops every autogen/facade/forest polygon touching an exclusion rect → `autogen_restore.py` is required, otherwise the city around the hospital becomes a meadow.
+- `trees_radius_m` (`exclude_for`) removes forest polygons only; autogen blocks carry their own trees.
+  Ground pads therefore get a `ground_clear_m` circle (default 20 m) without restored autogen
+  (SLAU: pad outside the OSM hospital area stood among autogen trees).
+- Campus OBJs carry two LODs (`ATTR_LOD`): facade tiles (bays x storeys) up to `LOD_NEAR`, the
+  cheap "zebra" walls beyond. Pad OBJs have no LOD: the hard deck must exist at every distance.
 - `.ags` windings are consecutive open pieces of one outer boundary (low byte of param = active pieces), not outer ring + holes.
 - The pack must be at the top of `scenery_packs.ini` (above SFD / global airports) for exclusions to work.
 - Helipad in apt.dat is transparent; the hard textured deck lives in the OBJ. Ground pads too:

@@ -1,0 +1,24 @@
+{
+  "id": "SEHO",
+  "name": "[H] See-Spital Horgen",
+  "city": "Horgen",
+  "sources": {
+    "pad": "OSM way 676545157 (rooftop helipad)",
+    "building": "OSM way 31827217 (pad building, drawn as campus building)",
+    "heights": "swisstopo swissSURFACE3D 2687-1235 (2024) (newest flight), swissALTI3D terrain 428.0 m",
+    "campus": "OSM way 317763534",
+    "id": "no ICAO code known (OSM, Gateway); SEHO = See-Spital Horgen; SSHO is taken in the Gateway (Fazenda Santa Fe, Brazil)"
+  },
+  "pad": {
+    "polygon": [[47.2630429, 8.5902857], [47.2629691, 8.5901395], [47.2628668, 8.5902516], [47.2629406, 8.5903978]],
+    "deck_msl": 445.15,
+    "terrain_msl": 428.0
+  },
+  "base_below_ground_m": 10.0,
+  "buildings": [],
+  "campus": {
+    "osm_areas": [317763534],
+    "skip_buildings": [1130717051, 1163010232, 1365085559]
+  },
+  "exclude": {"buildings_margin_m": 8, "trees_radius_m": 120}
+}

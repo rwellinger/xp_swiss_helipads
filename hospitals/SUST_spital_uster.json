@@ -1,0 +1,24 @@
+{
+  "id": "SUST",
+  "name": "[H] Spital Uster",
+  "city": "Uster",
+  "sources": {
+    "pad": "OSM way 810686894 (rooftop helipad)",
+    "building": "OSM way 13859377 (pad building, drawn as campus building)",
+    "heights": "swisstopo swissSURFACE3D 2697-1245 (2024) (newest flight), swissALTI3D terrain 480.6 m",
+    "campus": "OSM way 527550642",
+    "id": "no ICAO code known (OSM, Gateway); SUST = Spital Uster"
+  },
+  "pad": {
+    "polygon": [[47.3535371, 8.7241449], [47.3535795, 8.724244], [47.3535151, 8.7243141], [47.353469, 8.724215]],
+    "deck_msl": 493.0,
+    "terrain_msl": 480.6
+  },
+  "base_below_ground_m": 10.0,
+  "buildings": [],
+  "campus": {
+    "osm_areas": [527550642],
+    "skip_buildings": [349383993, 1364168192, 1431729107]
+  },
+  "exclude": {"buildings_margin_m": 8, "trees_radius_m": 120}
+}

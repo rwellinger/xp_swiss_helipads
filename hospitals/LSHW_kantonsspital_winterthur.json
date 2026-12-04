@@ -1,0 +1,36 @@
+{
+  "id": "LSHW",
+  "name": "[H] Kantonsspital Winterthur",
+  "city": "Winterthur",
+  "apt": {
+    "id": "XLS000Y",
+    "icao_code": "LSHW",
+    "gateway_status": "same site, 2D only at ground level, no rooftop decks"
+  },
+  "sources": {
+    "pad": "OSM way 1142051093 (rooftop H1), OSM way 1142051092 (rooftop H2); pad names as in the Gateway",
+    "building": "OSM ways 847283168 (H1), 847283169 (H2) (pad buildings, drawn as campus buildings)",
+    "heights": "swisstopo swissSURFACE3D 2697-1262 (2024) (newest flight), swissALTI3D terrain 441.1 m",
+    "campus": "OSM way 165785776",
+    "apt": "replaces X-Plane Gateway heliport XLS000Y (icao_code LSHW)"
+  },
+  "pad": {
+    "polygon": [[47.507419, 8.7283771], [47.5073688, 8.7285581], [47.5072466, 8.7284819], [47.5072995, 8.7283021], [47.5073113, 8.7283095]],
+    "deck_msl": 474.09,
+    "terrain_msl": 441.1
+  },
+  "roof_pads": [
+    {
+      "name": "H2",
+      "polygon": [[47.50757, 8.7277704], [47.5075363, 8.7278873], [47.5074581, 8.7278385], [47.5074917, 8.7277237]],
+      "deck_msl": 464.04
+    }
+  ],
+  "base_below_ground_m": 10.0,
+  "buildings": [],
+  "campus": {
+    "osm_areas": [165785776],
+    "skip_buildings": []
+  },
+  "exclude": {"buildings_margin_m": 8, "trees_radius_m": 120}
+}

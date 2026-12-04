@@ -1,0 +1,24 @@
+{
+  "id": "HIAA",
+  "name": "[H] Hirslanden Klinik Aarau",
+  "city": "Aarau",
+  "sources": {
+    "pad": "OSM way 1222249065 (rooftop helipad)",
+    "building": "OSM way 47799920 (pad building, drawn as campus building)",
+    "heights": "swisstopo swissSURFACE3D 2645-1249 (2020) (newest flight), swissALTI3D terrain 368.0 m",
+    "campus": "OSM way 48747443 (amenity=hospital)",
+    "id": "no ICAO code known (OSM, Gateway); HIAA = Hirslanden Aarau"
+  },
+  "pad": {
+    "polygon": [[47.3907361, 8.0420668], [47.3906577, 8.0421913], [47.3905832, 8.0420889], [47.3906617, 8.0419644]],
+    "deck_msl": 390.34,
+    "terrain_msl": 368.0
+  },
+  "base_below_ground_m": 10.0,
+  "buildings": [],
+  "campus": {
+    "osm_areas": [48747443],
+    "skip_buildings": []
+  },
+  "exclude": {"buildings_margin_m": 8, "trees_radius_m": 120}
+}
