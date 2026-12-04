@@ -129,7 +129,10 @@ make release VERSION=0.3.0      # build, zip, tag, push, GitHub release (needs g
 
 The build needs the local X-Plane 12 global scenery and the swisstopo tiles in `data/`,
 so releases are built locally, not in GitHub Actions. Add a `### What's New in v0.3`
-section to `RELEASE.md` first; `make release` refuses to run without it.
+section to `RELEASE.md` first; `make release` refuses to run without it. The ZIP also
+carries `ABOUT.pdf` (developer page + licence notice), rendered by `scripts/make_about.py`
+with the photo from a pinned [xp_wellys_about](https://github.com/rwellinger/xp_wellys_about)
+tag (`ABOUT_VERSION` in the Makefile, fetched into `vendor/`).
 
 ## Licence
 

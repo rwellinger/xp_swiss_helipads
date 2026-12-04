@@ -14,9 +14,14 @@ VER      := $(or $(VERSION),$(shell cat VERSION.txt 2>/dev/null))
 ZIP      := build/$(PACK)-$(VER).zip
 NOTES    := build/release_notes.md
 
+# About page (ABOUT.pdf in the ZIP): photo + licence from a pinned xp_wellys_about tag.
+ABOUT_VERSION  := 1.0.0
+ABOUT_DIR      := vendor/xp_wellys_about
+ABOUT_SENTINEL := $(ABOUT_DIR)/$(ABOUT_VERSION)/images/profile.jpg
+
 export XPLANE_ROOT
 
-.PHONY: help check build install zip notes release cleanup-tags clean
+.PHONY: help check build install about zip notes release cleanup-tags clean
 
 .DEFAULT_GOAL := help
 
@@ -26,12 +31,13 @@ help:
 	@echo "Usage: make <target>"
 	@echo ""
 	@echo "  help                    Show this message (default)"
-	@echo "  build                   Build build/$(PACK)/ (scripts/build_scenery.py)"
+	@echo "  build                   Build build/$(PACK)/ incl. ABOUT.pdf"
+	@echo "  about                   Render only build/$(PACK)/ABOUT.pdf (scripts/make_about.py)"
 	@echo "  install                 Build + install into INSTALL_DIR ($(INSTALL_DIR))"
-	@echo "  zip                     Build + package $(ZIP) (pack + RELEASE.md + LICENSE)"
+	@echo "  zip                     Build + package $(ZIP) (pack + RELEASE.md + LICENSE + ABOUT.pdf)"
 	@echo "  release VERSION=x.y.z   Build, zip, commit VERSION.txt, tag, push, GitHub release (ZIP as only asset)"
 	@echo "  cleanup-tags            Prune local tags removed on origin"
-	@echo "  clean                   Remove build/"
+	@echo "  clean                   Remove build/ and vendor/"
 	@echo ""
 	@echo "Needs the conda env xp_swiss_helipads_py312 (XPLANE_ROOT, DSFTOOL)."
 
@@ -41,12 +47,31 @@ check:
 	@[ -d "$(XPLANE_ROOT)/Global Scenery/X-Plane 12 Global Scenery" ] || { \
 	    echo "X-Plane 12 global scenery not found under XPLANE_ROOT='$(XPLANE_ROOT)'."; exit 1; }
 
+# build_scenery.py recreates build/$(PACK)/, so ABOUT.pdf is rendered after it.
 build: check
 	$(PYTHON) scripts/build_scenery.py
+	@$(MAKE) --no-print-directory about
 
 install: check
 	$(PYTHON) scripts/build_scenery.py --install "$(INSTALL_DIR)"
 	@echo "Installed to $(INSTALL_DIR)/$(PACK). Activate it in xplaunch."
+
+$(ABOUT_SENTINEL):
+	@set -euo pipefail; \
+	TMP=$$(mktemp -d); trap "rm -rf $$TMP" EXIT; \
+	curl -fsSL "https://github.com/rwellinger/xp_wellys_about/archive/refs/tags/v$(ABOUT_VERSION).tar.gz" \
+	     -o "$$TMP/about.tar.gz"; \
+	tar -xzf "$$TMP/about.tar.gz" -C "$$TMP/"; \
+	rm -rf "$(ABOUT_DIR)"; mkdir -p "$(ABOUT_DIR)/$(ABOUT_VERSION)"; \
+	cp -R "$$TMP/xp_wellys_about-$(ABOUT_VERSION)/images" "$$TMP/xp_wellys_about-$(ABOUT_VERSION)/LICENSE" \
+	      "$(ABOUT_DIR)/$(ABOUT_VERSION)/"
+	@echo "Fetched xp_wellys_about v$(ABOUT_VERSION)"
+
+# Renders build/$(PACK)/ABOUT.pdf (run by build; a later build_scenery.py run removes it).
+about: $(ABOUT_SENTINEL)
+	@[ -n "$(VER)" ] || { echo "No version. Set VERSION=x.y.z or VERSION.txt."; exit 1; }
+	$(PYTHON) scripts/make_about.py --photo "$(ABOUT_SENTINEL)" --version "$(VER)" \
+	    --out "build/$(PACK)/ABOUT.pdf"
 
 zip: build
 	@[ -n "$(VER)" ] || { echo "No version. Set VERSION=x.y.z or VERSION.txt."; exit 1; }
@@ -97,4 +122,4 @@ cleanup-tags:
 	@echo "Local tags synced with remote."
 
 clean:
-	rm -rf build
+	rm -rf build vendor

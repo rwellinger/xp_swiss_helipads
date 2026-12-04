@@ -41,7 +41,8 @@ python scripts/build_scenery.py --install "$XPLANE_ROOT/xplaunchData/Scenery"   
 
 `make help` lists the Makefile wrappers (`make install`, `make release VERSION=x.y.z`): releases are
 built locally (needs the X-Plane global scenery + `data/`) and uploaded with `gh release create`;
-the ZIP carries the pack plus `RELEASE.md` and `LICENSE`. Current version in `VERSION.txt`.
+the ZIP carries the pack plus `RELEASE.md`, `LICENSE` and `ABOUT.pdf` (`scripts/make_about.py`,
+photo from the pinned `xp_wellys_about` tag `ABOUT_VERSION`). Current version in `VERSION.txt`.
 
 **Onboarding a new hospital / helipad: follow [`docs/add_new_helipad.md`](docs/add_new_helipad.md).**
 

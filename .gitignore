@@ -10,6 +10,9 @@ build/
 tools/
 *.zip
 
+# Pinned xp_wellys_about checkout (make about)
+vendor/
+
 # Downloaded open data (swisstopo rasters, re-downloadable, large)
 data/
 
