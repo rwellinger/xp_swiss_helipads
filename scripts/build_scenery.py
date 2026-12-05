@@ -666,12 +666,12 @@ def build_hospital(h, tiles, apt_lines):
     # "apt": {"id": ...} reuses an existing Gateway heliport id, so this pack (higher in
     # scenery_packs.ini) replaces that heliport instead of adding a duplicate.
     apt = h.get("apt", {})
-    # replaced Gateway heliport without an ICAO code (STRI = XLS000O): the X-Plane map search
-    # only matches airport id, icao_code and name, not local_code -> our id goes into the name
+    # replaced Gateway heliport without an ICAO code (STRI = XLS000O): our id as local code.
+    # The X-Plane map search finds neither local_code nor an id appended to the name (tried);
+    # users search by airport id or by a word of the name ("Triemli").
     nocode = apt.get("id", hid) != hid and "icao_code" not in apt
-    apt_name = f"{h['name']} ({hid})" if nocode else h["name"]
     apt_lines += [
-        f"17 {elev_ft} 0 0 {apt.get('id', hid)} {apt_name}",
+        f"17 {elev_ft} 0 0 {apt.get('id', hid)} {h['name']}",
         f"1302 city {h['city']}",
         "1302 country Switzerland",
         f"1302 datum_lat {plat:.8f}",
@@ -767,7 +767,8 @@ def write_readme(path, heliports):
         "|---|---|---|---|---|---|---|",
         *rows,
         "",
-        "Airport ID or code (ICAO, or our local code) is what to enter in the X-Plane map; start at pad `H1`.",
+        "To find a heliport in the X-Plane map / location search, enter its airport id or ICAO",
+        "code, or simply a word of the hospital name (e.g. \"Triemli\", \"Insel\"); start at pad `H1`.",
         "\"Replaces\" means the heliport exists in X-Plane's Global Airports (Gateway), but at an old",
         "site or without the rooftop deck; the pack reuses its id, so only one heliport of that name",
         "appears, at the correct place.",
