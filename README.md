@@ -46,7 +46,7 @@ Hospitals:
   replaces XLS000Y – exists in Global Airports at the same site, but 2D only at ground level)
 - **STRI – Stadtspital Triemli**, Zürich (rooftop pad H1 on Haus 3 + ground pad H2, 29 campus
   buildings; replaces XLS000O – exists in Global Airports at the same site, but without the
-  rooftop deck; airport id stays XLS000O, STRI is its local code)
+  rooftop deck; airport id stays XLS000O, the X-Plane map also finds it by "STRI" in its name)
 - **HIZH – Klinik Hirslanden Zürich** (rooftop pad on a raised platform, 3 campus buildings)
 - **SUST – Spital Uster** (rooftop pad, 6 campus buildings)
 - **SEHO – See-Spital Horgen** (rooftop pad, 8 campus buildings)

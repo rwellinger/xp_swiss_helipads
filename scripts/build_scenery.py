@@ -666,8 +666,12 @@ def build_hospital(h, tiles, apt_lines):
     # "apt": {"id": ...} reuses an existing Gateway heliport id, so this pack (higher in
     # scenery_packs.ini) replaces that heliport instead of adding a duplicate.
     apt = h.get("apt", {})
+    # replaced Gateway heliport without an ICAO code (STRI = XLS000O): the X-Plane map search
+    # only matches airport id, icao_code and name, not local_code -> our id goes into the name
+    nocode = apt.get("id", hid) != hid and "icao_code" not in apt
+    apt_name = f"{h['name']} ({hid})" if nocode else h["name"]
     apt_lines += [
-        f"17 {elev_ft} 0 0 {apt.get('id', hid)} {h['name']}",
+        f"17 {elev_ft} 0 0 {apt.get('id', hid)} {apt_name}",
         f"1302 city {h['city']}",
         "1302 country Switzerland",
         f"1302 datum_lat {plat:.8f}",
@@ -677,9 +681,7 @@ def build_hospital(h, tiles, apt_lines):
     ]
     if "icao_code" in apt:
         apt_lines.append(f"1302 icao_code {apt['icao_code']}")
-    elif apt.get("id", hid) != hid:
-        # replaced Gateway heliport without an ICAO code (STRI = XLS000O): our made-up id as
-        # local code, so it can still be found by the id used in user.wpt and the README
+    elif nocode:  # also as local code, for tools that read it (not the X-Plane map search)
         apt_lines.append(f"1302 local_code {hid}")
     for rp in rpads:
         rlat, rlon = loc.ll(rp["cx"], rp["cy"])
