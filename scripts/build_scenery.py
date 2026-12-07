@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from xp_mesh_height import DSFTOOL, xp_ground  # noqa: E402
+from xp_mesh_height import DSFTOOL, XPLANE_ROOT, xp_ground  # noqa: E402
 from autogen_restore import restore  # noqa: E402
 import shapely  # noqa: E402
 from shapely.geometry import Point, Polygon  # noqa: E402
@@ -698,7 +698,7 @@ def build_hospital(h, tiles, apt_lines):
     # GTN user waypoints: one per pad at its centre (all pads, in apt.dat order)
     wpts = [(rp["name"], *loc.ll(rp["cx"], rp["cy"])) for rp in rpads] \
         + [(gp["name"], *loc.ll(gp["cx"], gp["cy"])) for gp in gpads]
-    return {"id": hid, "apt_id": apt.get("id", hid), "wpts": wpts,
+    return {"id": hid, "apt_id": apt.get("id", hid), "wpts": wpts, "gtn_id": h.get("gtn_id", hid),
             "icao": apt.get("icao_code", "") or (hid if apt.get("id", hid) != hid else ""),
             "gateway_status": apt.get("gateway_status", ""),
             "name": h["name"], "city": h["city"], "lat": plat, "lon": plon,
@@ -720,6 +720,24 @@ def gtn_text(s, n):
     return " ".join(s.split())[:n].rstrip()
 
 
+def navdata_airports():
+    """Airport idents of the installed Navigraph navdata ({ident: name}), {} if not installed.
+
+    Custom Data/KLN90B_Navdata/airports.txt lists every airport and heliport of the cycle
+    (`HP|LSHG|H GAMPEL|lat|lon|elev`); the GTN add-ons use the same Navigraph data.
+    """
+    f = XPLANE_ROOT / "Custom Data" / "KLN90B_Navdata" / "airports.txt"
+    if not f.exists():
+        print(f"WARNING: {f} not found, GTN waypoint names not checked against the navdata")
+        return {}
+    apts = {}
+    for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
+        parts = line.split("|")
+        if len(parts) >= 3:
+            apts[parts[1]] = parts[2]
+    return apts
+
+
 def write_user_wpt(path, heliports):
     """Garmin GTN user waypoint file (TDS GTNXi, RealityXP GTN, real GTN via SD card).
 
@@ -727,13 +745,19 @@ def write_user_wpt(path, heliports):
     used characters (capitals, digits), comment up to 25 (capitals, digits, space, /), lat/lon
     decimal degrees. Name: the pack id for H1 (or a hospital's only pad), id + pad name for the
     others (LSHKH2). Our ids exist only in X-Plane's apt.dat, which the GTN does not read.
+    A hospital's `gtn_id` replaces the pack id where that is a real airport elsewhere in the
+    Garmin/Navigraph database (LSHG = Gampel heliport, so St. Gallen is KSSG in the GTN).
     """
+    nav_apts = navdata_airports()
     rows, seen = [], set()
     for x in heliports:
         for i, (pad, lat, lon) in enumerate(x["wpts"]):
-            name = x["id"] if i == 0 else f"{x['id']}{pad}"
+            name = x["gtn_id"] if i == 0 else f"{x['gtn_id']}{pad}"
             if len(name) > 6 or not name.isalnum() or name in seen:
                 sys.exit(f"{x['id']}: GTN waypoint name {name!r} too long, invalid or duplicate")
+            if name in nav_apts:
+                sys.exit(f"{x['id']}: GTN waypoint name {name!r} is the airport {nav_apts[name]} in the "
+                         "navdata, the GTN would offer both or pick that one: set \"gtn_id\" in the hospital json")
             seen.add(name)
             hosp = x["name"][4:] if x["name"].startswith("[H] ") else x["name"]
             suffix = f" {pad}" if len(x["wpts"]) > 1 else ""
@@ -792,8 +816,11 @@ def write_readme(path, heliports):
         "  trainer version, see the RealityXP manual) and import it on the unit.",
         "",
         "One waypoint per pad at its centre: the pack id for the first pad (`LSHI`), the id plus",
-        "the pad name for further pads (`LSHKH2`). A waypoint within ~100 m of an existing user",
-        "waypoint is not imported again: the GTN keeps the existing one with its name.",
+        "the pad name for further pads (`LSHKH2`). Exception: Kantonsspital St. Gallen is `KSSG`",
+        "(`KSSGH2`) in the GTN, because `LSHG` is the Gampel heliport in the Garmin/Navigraph",
+        "database. A waypoint within ~100 m of an existing user waypoint is not imported again:",
+        "the GTN keeps the existing one with its name, so delete old user waypoints at a hospital",
+        "before importing.",
         "",
         "## Data sources and licences",
         "",

@@ -2,6 +2,7 @@
   "id": "LSHG",
   "name": "[H] Kantonsspital St.Gallen",
   "city": "St. Gallen",
+  "gtn_id": "KSSG",
   "apt": {"id": "XLS0010", "icao_code": "LSHG", "gateway_status": "old site"},
   "sources": {
     "pad": "OSM way 1468556073 (KSSG, rooftop, icao=LSHG); the old pad OSM way 1218561354 (Gateway position) is not used",

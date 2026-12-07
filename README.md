@@ -56,7 +56,8 @@ STRI, HIZH, SUST, SEHO): operator abbreviation +
 site, checked to be free in the Gateway. They exist only in X-Plane: its own GPS units, FMS and
 map find them (they read the pack's apt.dat), a GTN add-on (TDS GTNXi, RealityXP GTN) does not.
 For the GTN the pack ships `user.wpt`, a Garmin user waypoint file with one waypoint per pad
-(`LSHI`, `LSHKH2`, ...); the pack's own `README.md` describes the import (TDS GTNXi: copy it to
+(`LSHI`, `LSHKH2`, ...; St. Gallen is `KSSG`, as `LSHG` is the Gampel heliport in the
+Garmin/Navigraph database); the pack's own `README.md` describes the import (TDS GTNXi: copy it to
 `C:\ProgramData\TDS\GTNXi\`, then Home > Waypoints > Import Waypoints).
 
 Already in X-Plane (not in this pack): hospitals whose helipad the X-Plane Gateway or another

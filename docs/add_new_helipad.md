@@ -82,7 +82,8 @@ and helipad `102` lines within ~1 km of that location.
    tell the user.
 5. **Id.** File and airport id: the ICAO-style code of the heliport if there is one (`LSHx`);
    otherwise ask the user. Made-up ids have 4 characters: the GTN waypoint names in `user.wpt`
-   are `<id>` and `<id><pad>` (e.g. `LSHKH2`), at most 6 characters. The id names the files (`hospitals/<id>_<name>.json`,
+   are `<id>` and `<id><pad>` (e.g. `LSHKH2`), at most 6 characters. If `<id>` is an airport elsewhere in the Navigraph
+   navdata (LSHG = Gampel), the build stops: set a free `"gtn_id"` in the hospital json (St. Gallen: `KSSG`). The id names the files (`hospitals/<id>_<name>.json`,
    `hospitals/<id>.campus.json`, `objects/<id>_*.obj`).
 
 ## 3. swisstopo heights
