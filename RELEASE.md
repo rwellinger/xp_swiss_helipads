@@ -4,6 +4,18 @@ X-Plane 12 scenery pack **CH_Hospital_Helipads**: Swiss hospital helipads (incl.
 with the surrounding hospital buildings, generated from open data, so HEMS missions
 (e.g. with SimRESC) can actually land at the hospital.
 
+### What's New in v0.3.1
+- *FIX:* BSSO (Bürgerspital Solothurn): the ground pad was partly buried and floated on its
+  east side. Ground heights now follow the terrain X-Plane actually draws (mesh triangles
+  instead of the coarse elevation raster), and ground pad slabs reach below the lowest point
+  under the pad.
+- *FIX:* Main buildings floating several metres above the ground: BSSO Haus 1, HIAA Haus A
+  (Aarau), LSHG Haus 07A (St. Gallen). OSM `layer=1` is now only read as a bridge for narrow
+  connecting elements.
+- *FIX:* Rooftop heliport elevations corrected where the old ground height was off (up to
+  ±15 m in hilly places, e.g. FMIF Frutigen, SELA Langnau, SZBI Biel, LUKS Luzern), so the
+  helicopter spawns on the deck.
+
 ### What's New in v0.3
 - *NEW:* 10 hospitals around Birrfeld (LSZF) and Dübendorf (LSMD):
   - HIAA – Hirslanden Klinik Aarau (rooftop pad)

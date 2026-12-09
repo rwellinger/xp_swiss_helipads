@@ -152,6 +152,16 @@ def roof_tiers(vals, gx, gy, min_step=6.0, min_area=40.0):
     return parts, low
 
 
+BRIDGE_MAX_WIDTH_M = 8.0  # layer-tagged elements up to this width count as bridges
+
+
+def footprint_width(poly):
+    """Shorter side of the minimum rotated rectangle around a lat/lon footprint, metres."""
+    r = shapely.Polygon([to_lv95.transform(lon, lat) for lat, lon in poly]).minimum_rotated_rectangle
+    c = list(r.exterior.coords)
+    return min(np.hypot(c[1][0] - c[0][0], c[1][1] - c[0][1]), np.hypot(c[2][0] - c[1][0], c[2][1] - c[1][1]))
+
+
 def terrain(e, n):
     r = get_json(f"https://api3.geo.admin.ch/rest/services/height?easting={e:.2f}&northing={n:.2f}&sr=2056")
     return float(r["height"])
@@ -205,7 +215,9 @@ def main():
             b["rel_ring"] = e["rel_ring"]
             if e["holes"]:
                 b["holes"] = e["holes"]
-        if kind == "bridge" or tags.get("layer") in ("1", "2"):
+        # bridges between buildings: open below. layer=1/2 alone also marks whole buildings
+        # standing on a slope or above a garage (BSSO Haus 1, HIAA Haus A): only narrow ones
+        if kind == "bridge" or (tags.get("layer") in ("1", "2") and footprint_width(poly) <= BRIDGE_MAX_WIDTH_M):
             b["min_height_m"] = max(0.0, round(roof - ground - 4.0, 1))
         out.append(b)
         print(f"  {e['id']:>11} {b['name'][:28]:28} {kind:12} h={roof - ground:5.1f} m")

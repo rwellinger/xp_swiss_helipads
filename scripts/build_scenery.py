@@ -479,7 +479,8 @@ def build_hospital(h, tiles, apt_lines):
     xp_g = xp_ground(lat0, lon0)
     # Ground pads: a hard textured slab on the X-Plane ground, its own OBJ at the pad centre
     # (gl = pad-local frame). The X-Plane ground under a pad is not flat: the top sits
-    # GROUND_PAD_CLEAR above its highest point (corners, edge midpoints), the walls go down.
+    # GROUND_PAD_CLEAR above its highest point, the walls reach below its lowest point (BSSO
+    # on a hill top: 5.6 m across the pad in the X-Plane mesh, the slab floated on one side).
     gpads = []
     for gp in h.get("ground_pads", []):
         en = [loc.en(*p) for p in gp["polygon"]]
@@ -487,11 +488,19 @@ def build_hospital(h, tiles, apt_lines):
         gl = Local(*loc.ll(gx, gy))
         g_en = [gl.en(*p) for p in gp["polygon"]]
         g0 = xp_ground(gl.lat0, gl.lon0)
-        probe = [p for i, p in enumerate(g_en) for p in (p, ((p[0] + g_en[i - 1][0]) / 2, (p[1] + g_en[i - 1][1]) / 2))]
-        top = max(0.0, max(xp_ground(*gl.ll(e, n)) - g0 for e, n in probe)) + GROUND_PAD_CLEAR
+        # probes: outline every ~1 m plus an inner 1 m grid (mesh kinks can lie inside the pad)
+        gpoly = Polygon(g_en).buffer(0)
+        ring = gpoly.exterior
+        probe = list(g_en) + [ring.interpolate(d).coords[0] for d in np.arange(0.0, ring.length, 1.0)]
+        x0, y0, x1, y1 = gpoly.bounds
+        probe += [(e, n) for e in np.arange(math.floor(x0), x1, 1.0) for n in np.arange(math.floor(y0), y1, 1.0)
+                  if gpoly.contains(Point(e, n))]
+        rel = [xp_ground(*gl.ll(e, n)) - g0 for e, n in probe]
+        top = max(0.0, max(rel)) + GROUND_PAD_CLEAR
+        bottom = min(0.0, min(rel)) - 1.0
         gpads.append({**gp, "poly": Polygon(en), "cx": gx, "cy": gy, "len": glen, "wid": gwid,
                       "hdg": (math.degrees(math.atan2(gux, guy)) + 360) % 180,
-                      "gl": gl, "en_l": g_en, "top": top})
+                      "gl": gl, "en_l": g_en, "top": top, "bottom": bottom})
     # deck height above the ground at the origin: rooftop H1, or the first ground pad's slab
     deck_agl = pad_def["deck_msl"] - terrain if pad_def else gpads[0]["top"]
     # apt.dat holds the elevation in whole feet and X-Plane spawns the aircraft there: put the
@@ -579,7 +588,7 @@ def build_hospital(h, tiles, apt_lines):
             (e1, n1), (e2, n2) = pad[i], pad[(i + 1) % len(pad)]
             d = math.dist(pad[i], pad[(i + 1) % len(pad)]) or 1
             nx, nz = (n2 - n1) / d, (e2 - e1) / d
-            mesh.add([(e1, -2.0, -n1, nx, 0, nz, *ROOF_UV), (e2, -2.0, -n2, nx, 0, nz, *ROOF_UV),
+            mesh.add([(e1, gp["bottom"], -n1, nx, 0, nz, *ROOF_UV), (e2, gp["bottom"], -n2, nx, 0, nz, *ROOF_UV),
                       (e2, gp["top"], -n2, nx, 0, nz, *ROOF_UV), (e1, gp["top"], -n1, nx, 0, nz, *ROOF_UV)],
                      [(0, 2, 1), (0, 3, 2)])
         span = deck_span(glen, gwid)
@@ -593,7 +602,8 @@ def build_hospital(h, tiles, apt_lines):
         make_texture(obj_dir / f"{name}.png", glen, gwid, ground=gp.get("marking", "cross"))
         write_obj(obj_dir / f"{name}.obj", f"{name}.png", mesh, deck)
         t["objs"].append((f"objects/{name}.obj", gp["gl"].lon0, gp["gl"].lat0))
-        print(f"{hid} {gp['name']}: ground pad slab {gp['top']:.2f} m above the X-Plane ground at its centre, "
+        print(f"{hid} {gp['name']}: ground pad slab {gp['top']:.2f} m above the X-Plane ground at its centre "
+              f"(walls down to {gp['bottom']:.2f} m), "
               f"marking {gp.get('marking', 'cross')}")
 
     # whole campus: one object per OSM building, each sitting on the X-Plane terrain

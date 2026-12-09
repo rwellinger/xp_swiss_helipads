@@ -28,7 +28,7 @@ User-facing docs: `README.md`.
 |---|---|
 | `scripts/roof_height.py` | Sample swissSURFACE3D DSM (LV95 GeoTIFF) inside a WGS84 polygon → deck/roof height |
 | `scripts/fetch_campus.py` | OSM Overpass (campus buildings) + DSM roof heights + swissALTI3D terrain → `hospitals/<id>.campus.json` |
-| `scripts/xp_mesh_height.py` | X-Plane ground height from the elevation raster in the global scenery DSF (via DSFTool); defines `DSFTOOL`, `XPLANE_ROOT`, `tile_dsf()` |
+| `scripts/xp_mesh_height.py` | X-Plane ground height = mesh triangle of the global scenery DSF, vertex heights from its elevation raster (via DSFTool); defines `DSFTOOL`, `XPLANE_ROOT`, `tile_dsf()` |
 | `scripts/autogen_restore.py` | Re-emits global autogen/forest polygons that our exclusions would remove, with the hospital keep-out area clipped out |
 | `scripts/build_scenery.py` | Builds `build/CH_Hospital_Helipads/` (apt.dat, OBJs, overlay DSF via `DSFTool --text2dsf`, `user.wpt` = Garmin GTN user waypoints per pad); `--install <Custom Scenery dir>` |
 
@@ -66,6 +66,14 @@ photo from the pinned `xp_wellys_about` tag `ABOUT_VERSION`). Current version in
   itself, not yet isolated) aligns it to the terrain slope far below, then it settles on the
   flat deck. Not fixable in the scenery; do NOT use `1302 flatten` (flattens the terrain to the
   airport elevation = deck height).
+- X-Plane draws the global mesh triangles (often 100-500 m) linearly between their vertices; the
+  vertices (-32768) take their height from the DSF elevation raster. The bilinear raster alone is
+  NOT the drawn ground: up to 15 m off in hilly places, on a hill top even sloping the other way
+  (BSSO ground pad was partly buried and floated on the other side). `xp_ground()` interpolates
+  in the mesh triangle; ground pad slabs reach from above the highest to below the lowest mesh
+  point under the pad (a plinth on such a hill).
+- OSM `layer=1/2` marks bridges but also whole buildings on a slope / above a garage: only
+  elements up to 8 m wide get a `min_height_m` (BSSO Haus 1, HIAA Haus A floated 6 m).
 - Each campus OBJ stands on the X-Plane ground at its own centroid, the pad OBJ on the ground at the
   pad centre. On slopes these differ by a metre or more, so the roof cap for buildings under the pad
   must include that ground offset (LSHN: roof was 0.7 m above the deck, helicopter sank in).
