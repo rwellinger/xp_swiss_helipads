@@ -683,7 +683,7 @@ def build_hospital(h, tiles, apt_lines):
     apt_lines += [
         f"17 {elev_ft} 0 0 {apt.get('id', hid)} {h['name']}",
         f"1302 city {h['city']}",
-        "1302 country Switzerland",
+        "1302 country CHE Switzerland",  # ISO 3166 alpha-3 + name, as in the Gateway apt.dat
         f"1302 datum_lat {plat:.8f}",
         f"1302 datum_lon {plon:.8f}",
         "1302 gui_label 3D",

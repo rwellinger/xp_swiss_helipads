@@ -18,6 +18,7 @@ winding with one active piece (holes are removed by splitting the polygon).
 import subprocess
 from pathlib import Path
 
+import shapely
 from shapely.geometry import MultiPolygon, Polygon, box
 from shapely.geometry.polygon import orient
 
@@ -25,6 +26,10 @@ from xp_mesh_height import DSFTOOL, tile_dsf
 
 MAIN_EXT = (".ags", ".agb", ".agp", ".fac", ".pol", ".for")  # removed by obj/fac/for/str/pol exclusions
 MIN_AREA_DEG2 = 50 / (111000.0 * 76000.0)  # ~50 m2
+# Clipping leaves vertices centimetres apart; DSFTool quantizes overlay points to
+# ~2e-6 deg, so they collapse into duplicate nodes. Snap clipped polygons to a
+# coarser grid (~0.4-0.55 m) first: drops such vertices and keeps the rings valid.
+SNAP_DEG = 5e-6
 
 
 def read_polygons(lat, lon, window):
@@ -111,6 +116,7 @@ def restore(lat, lon, zones):
     def emit(d, param, shp):
         if d not in defs:
             defs.append(d)
+        shp = shapely.set_precision(shp, SNAP_DEG)
         geoms = getattr(shp, "geoms", [shp])
         for g in geoms:
             if g.geom_type != "Polygon" or g.area < MIN_AREA_DEG2:

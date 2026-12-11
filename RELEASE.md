@@ -11,6 +11,9 @@ with the surrounding hospital buildings, generated from open data, so HEMS missi
   - EHSL – Hôpital de Saint-Loup, Pompaples (ground pad)
   - HIBP – HIB Payerne (ground pad)
   - RHVT – RHNe Val-de-Travers, Couvet (rooftop pad)
+- *FIX:* Restored autogen and forest polygons around the hospitals no longer contain
+  duplicate (overlapping) nodes.
+- *FIX:* Heliport country in apt.dat now uses the Gateway form `CHE Switzerland`.
 
 ### What's New in v0.3.1
 - *FIX:* BSSO (Bürgerspital Solothurn): the ground pad was partly buried and floated on its
