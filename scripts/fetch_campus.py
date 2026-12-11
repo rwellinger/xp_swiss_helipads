@@ -106,7 +106,10 @@ def campus_buildings(area_ways, cache=None):
         return c["buildings"], c["areas"]
     ids = ",".join(map(str, area_ways))
     areas = overpass(f"[out:json][timeout:60];way(id:{ids});out geom;")["elements"]
-    polys = [[(p["lat"], p["lon"]) for p in a["geometry"]] for a in areas]
+    # a multipolygon's outer ring can be split into several open ways (EHSL): stitch them
+    polys = rings({"members": [{"role": "outer", "geometry": a["geometry"]} for a in areas]})
+    if not polys or sum(len(q) - 1 for q in polys) != sum(len(a["geometry"]) - 1 for a in areas):
+        sys.exit(f"campus.osm_areas {ids}: ways do not form closed rings")
     s = min(p[0] for q in polys for p in q); n = max(p[0] for q in polys for p in q)
     w = min(p[1] for q in polys for p in q); e = max(p[1] for q in polys for p in q)
     els = as_ways(overpass(f"""[out:json][timeout:60];

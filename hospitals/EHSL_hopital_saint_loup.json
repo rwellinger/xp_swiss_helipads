@@ -1,0 +1,27 @@
+{
+  "id": "EHSL",
+  "name": "[H] Hôpital de Saint-Loup",
+  "city": "Pompaples",
+  "sources": {
+    "pad": "OSM way 443170827 (ground H1)",
+    "building": "no pad building (ground pads only)",
+    "heights": "swisstopo swissSURFACE3D 2528-1168 (2025) (newest flight), swissALTI3D terrain 526.0 m",
+    "campus": "OSM relation 18585173 (amenity=hospital), its three open outer ways; way 1353119325 (shed) skipped: DSM 3.7 m below the swissALTI3D terrain",
+    "id": "no ICAO code known (OSM, Gateway); EHSL = EHNV (Etablissements hospitaliers du Nord vaudois) Saint-Loup"
+  },
+  "terrain_msl": 526.0,
+  "ground_pads": [
+    {
+      "name": "H1",
+      "marking": "cross",
+      "polygon": [[46.6669862, 6.5027503], [46.6669905, 6.5029429], [46.6668561, 6.5029491], [46.6668519, 6.5027565]]
+    }
+  ],
+  "base_below_ground_m": 10.0,
+  "buildings": [],
+  "campus": {
+    "osm_areas": [1353155987, 681549052, 1353155986],
+    "skip_buildings": [1353119325]
+  },
+  "exclude": {"buildings_margin_m": 8, "trees_radius_m": 120}
+}

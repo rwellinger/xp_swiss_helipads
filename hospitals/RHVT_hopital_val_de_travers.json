@@ -1,0 +1,24 @@
+{
+  "id": "RHVT",
+  "name": "[H] RHNe Val-de-Travers",
+  "city": "Couvet",
+  "sources": {
+    "pad": "OSM way 51384043 (rooftop helipad)",
+    "building": "OSM way 51384044 (pad building, drawn as campus building)",
+    "heights": "swisstopo swissSURFACE3D 2538-1197 (2024) (newest flight), swissALTI3D terrain 746.1 m",
+    "campus": "OSM way 51384044 (amenity=hospital, tagged on the building)",
+    "id": "no ICAO code known (OSM, Gateway); RHVT = RHNe (Réseau hospitalier neuchâtelois) Val-de-Travers"
+  },
+  "pad": {
+    "polygon": [[46.9256615, 6.6297613], [46.9257067, 6.6298593], [46.9256463, 6.629919], [46.9256011, 6.629821]],
+    "deck_msl": 756.76,
+    "terrain_msl": 746.1
+  },
+  "base_below_ground_m": 10.0,
+  "buildings": [],
+  "campus": {
+    "osm_areas": [51384044],
+    "skip_buildings": []
+  },
+  "exclude": {"buildings_margin_m": 8, "trees_radius_m": 120}
+}

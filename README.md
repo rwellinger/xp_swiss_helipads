@@ -50,9 +50,15 @@ Hospitals:
 - **HIZH – Klinik Hirslanden Zürich** (rooftop pad on a raised platform, 3 campus buildings)
 - **SUST – Spital Uster** (rooftop pad, 6 campus buildings)
 - **SEHO – See-Spital Horgen** (rooftop pad, 8 campus buildings)
+- **EHYV – Hôpital d'Yverdon-les-Bains** (raised deck beside the main building, 15.7 m above
+  ground, 6 campus buildings)
+- **RSBJ – Hôpital de Sainte-Croix** (ground pad, 5 campus buildings)
+- **EHSL – Hôpital de Saint-Loup**, Pompaples (ground pad, 14 campus buildings)
+- **HIBP – HIB Payerne** (ground pad, 14 campus buildings)
+- **RHVT – RHNe Val-de-Travers**, Couvet (rooftop pad, 1 campus building)
 
 Ids without an official code (SEBU, SELA, HFRF, BSSO, SZBI, FMIF, SROL, HIAA, SLIM, SLAU, SMUR,
-STRI, HIZH, SUST, SEHO): operator abbreviation +
+STRI, HIZH, SUST, SEHO, EHYV, RSBJ, EHSL, HIBP, RHVT): operator abbreviation +
 site, checked to be free in the Gateway. They exist only in X-Plane: its own GPS units, FMS and
 map find them (they read the pack's apt.dat), a GTN add-on (TDS GTNXi, RealityXP GTN) does not.
 For the GTN the pack ships `user.wpt`, a Garmin user waypoint file with one waypoint per pad

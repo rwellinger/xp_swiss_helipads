@@ -4,6 +4,14 @@ X-Plane 12 scenery pack **CH_Hospital_Helipads**: Swiss hospital helipads (incl.
 with the surrounding hospital buildings, generated from open data, so HEMS missions
 (e.g. with SimRESC) can actually land at the hospital.
 
+### What's New in v0.4
+- *NEW:* 5 hospitals in and around Yverdon-les-Bains:
+  - EHYV – Hôpital d'Yverdon-les-Bains (raised deck beside the main building)
+  - RSBJ – Hôpital de Sainte-Croix (ground pad)
+  - EHSL – Hôpital de Saint-Loup, Pompaples (ground pad)
+  - HIBP – HIB Payerne (ground pad)
+  - RHVT – RHNe Val-de-Travers, Couvet (rooftop pad)
+
 ### What's New in v0.3.1
 - *FIX:* BSSO (Bürgerspital Solothurn): the ground pad was partly buried and floated on its
   east side. Ground heights now follow the terrain X-Plane actually draws (mesh triangles

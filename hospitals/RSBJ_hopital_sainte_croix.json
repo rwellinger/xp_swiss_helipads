@@ -1,0 +1,27 @@
+{
+  "id": "RSBJ",
+  "name": "[H] Hôpital de Sainte-Croix",
+  "city": "Sainte-Croix",
+  "sources": {
+    "pad": "OSM way 230859077 (ground H1)",
+    "building": "no pad building (ground pads only)",
+    "heights": "swisstopo swissSURFACE3D 2527-1185 (2025) (newest flight), swissALTI3D terrain 1082.6 m; 2528-1185 (2024)",
+    "campus": "OSM way 230859069 (amenity=hospital)",
+    "id": "no ICAO code known (OSM, Gateway); RSBJ = Réseau Santé Balcon du Jura (operator)"
+  },
+  "terrain_msl": 1082.6,
+  "ground_pads": [
+    {
+      "name": "H1",
+      "marking": "cross",
+      "polygon": [[46.8187662, 6.4946616], [46.818804, 6.4947945], [46.8188946, 6.4947394], [46.8188568, 6.4946065]]
+    }
+  ],
+  "base_below_ground_m": 10.0,
+  "buildings": [],
+  "campus": {
+    "osm_areas": [230859069],
+    "skip_buildings": []
+  },
+  "exclude": {"buildings_margin_m": 8, "trees_radius_m": 120}
+}

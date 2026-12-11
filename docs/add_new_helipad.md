@@ -66,7 +66,8 @@ and helipad `102` lines within ~1 km of that location.
 2. **Pad building.** The OSM building (way or multipolygon relation) under the pad.
 3. **Campus area.** The `amenity=hospital` way(s) covering the hospital grounds →
    `campus.osm_areas`. Every OSM building whose centroid lies inside is drawn. `osm_areas` takes
-   closed **way** ids only: for a multipolygon relation use its `outer` member ways. An `inner`
+   **way** ids only: for a multipolygon relation use all its `outer` member ways (open ones are
+   stitched into a ring, EHSL). An `inner`
    member, or any building that belongs to another heliport of this pack (e.g. the OKS building
    inside the KSSG campus), goes into `skip_buildings` so it is drawn once. A hospital tagged on the
    building itself can use that building way as its area (LSHN).

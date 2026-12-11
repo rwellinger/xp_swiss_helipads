@@ -1,0 +1,27 @@
+{
+  "id": "HIBP",
+  "name": "[H] HIB Payerne",
+  "city": "Payerne",
+  "sources": {
+    "pad": "OSM way 699464288 (ground H1)",
+    "building": "no pad building (ground pads only)",
+    "heights": "swisstopo swissSURFACE3D 2562-1185 (2024) (newest flight), swissALTI3D terrain 490.6 m",
+    "campus": "OSM way 1103638706 (amenity=hospital); way 699646836 skipped: only 0.7 m high in the 2024 DSM",
+    "id": "no ICAO code known (OSM, Gateway); HIBP = Hôpital intercantonal de la Broye Payerne"
+  },
+  "terrain_msl": 490.6,
+  "ground_pads": [
+    {
+      "name": "H1",
+      "marking": "cross",
+      "polygon": [[46.8185616, 6.9467986], [46.8185004, 6.9468825], [46.8184463, 6.9467982], [46.8185074, 6.9467143]]
+    }
+  ],
+  "base_below_ground_m": 10.0,
+  "buildings": [],
+  "campus": {
+    "osm_areas": [1103638706],
+    "skip_buildings": [699646836]
+  },
+  "exclude": {"buildings_margin_m": 8, "trees_radius_m": 120}
+}
