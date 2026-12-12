@@ -95,6 +95,16 @@ photo from the pinned `xp_wellys_about` tag `ABOUT_VERSION`). Current version in
   hospitals against the OSM API (`https://api.openstreetmap.org/api/0.6/way/<id>.json`).
 - Gateway heliports are often at an outdated site (hospital moved) or at ground level without the
   rooftop deck; always compare position and elevation with OSM/swisstopo (onboarding step 1).
+- Night lighting follows BAZL "Richtlinie Spitallandeplätze" 3.11 (green steady TLOF perimeter
+  lights <= 3 m apart rooftop / 5 m ground, corner floodlights, lit windsock). They are OBJ
+  lights in the deck OBJ (`heli_g`, `helipad_flood_sp`); the apt.dat helipad edge-light flag
+  would draw yellow lights — leave it 0. The windsock turns via `windsock_psi` like Laminar's
+  (modelled along +z, rotated about -y, object heading 0); its mast stands 10 m from the pad
+  edge (outside the BAZL safety area) on a roof near deck height / open ground, else no windsock. Walls use the shared `facade.png`
+  (+ `_LIT`, storey rows = LIT variants); decks their own `<id>_<pad>.png` (TEX x TEX/2).
+- See-through parts (safety net) use `ATTR_no_blend 0.5` (alpha cut-out), never blending: blended
+  tris write depth and X-Plane does not sort objects, so a roof in another OBJ drawn later
+  vanishes behind them and the terrain shows through the holes.
 - Every DSF needs `PROPERTY sim/require_object 0/0`: without it X-Plane drops part of the DSF objects at
   lower "3-d drawing detail" settings (hit the LSHI pad building on the Mac at level 2, fine on Windows at 4).
 

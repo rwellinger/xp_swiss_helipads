@@ -2,9 +2,11 @@
 
 Per hospital it generates:
   - an apt.dat heliport entry (transparent helipads; decks and ground pad slabs are OBJs)
-  - an OBJ with the building block(s) + a hard helideck at deck_msl, textured
+  - per pad a deck OBJ (hard helideck, green TLOF perimeter lights, floodlights, lit windsock)
+    and a walls OBJ for the pad block, both on the pad texture / the shared facade texture
+  - one OBJ per campus building (shared facade texture with lit windows at night)
   - DSF exclusion zones (buildings/autogen around the pad, trees in a radius)
-  - an OBJECT_MSL placement in the overlay DSF
+  - OBJECT placements in the overlay DSF
 
 Usage: python build_scenery.py [--install <X-Plane Custom Scenery dir>]
 """
@@ -110,22 +112,35 @@ def write_png(path, rgb):
 
 
 DECK_MARGIN = 1.0  # meters of grating around the pad in the deck quadrant
-# Facade (lower half of the texture, v 0..0.5). Two styles: A = classic hospital block
-# (concrete spandrels, window rows with louvre blinds), B = newer glass curtain wall.
-# - far LOD ("zebra"): one u per wall, floors as horizontal bands keyed to the height above
-#   ground; two narrow columns at u 0..1/16, v WALL_V0..WALL_V1 covering FACADE_SPAN metres
-# - near LOD: walls split into BAY_W bays x storeys, each quad maps one tile: per style a
-#   storey tile (v 0.25..0.5) and a ground-floor tile (v 0..0.25), u from TILE_U
+# Two textures:
+# 1. FACADE_TEX (TEX x TEX, + _LIT), shared by all walls (campus buildings, pad blocks).
+#    Two styles: A = classic hospital block (concrete spandrels, window rows with louvre
+#    blinds), B = newer glass curtain wall.
+#    - far LOD ("zebra"): one u per wall, floors as horizontal bands keyed to the height above
+#      ground; two narrow columns at u 0..1/16, v WALL_V0..WALL_V1 covering FACADE_SPAN metres;
+#      above them (v 0.5..1) the flat roof colour
+#    - near LOD: walls split into BAY_W bays x storeys, each quad maps one tile, u from TILE_U:
+#      ground-floor tile v 0..0.25, storey tiles v 0.25..1 in STOREY_VARIANTS rows. The rows
+#      look the same by day; at night (LIT) row 0 is dark, row 1 has some windows lit, row 2
+#      most of them -> picked per quad, mirrored at random, no visible pattern.
+# 2. per pad (TEX x TEX/2, + _LIT): deck quadrant u 0..0.5 (pad marking), u 0.5..1:
+#    v 0.75..1 windsock stripes + mast, v 0.5..0.75 plain concrete, v 0..0.5 safety-net panel.
+FACADE_TEX = "facade.png"
 WALL_V0, WALL_V1 = 0.01, 0.49
 FACADE_Y0, FACADE_SPAN = -15.0, 90.0  # zebra band covers -15 m .. +75 m above ground
 STYLE_U = (1 / 64, 3 / 64)            # zebra columns, style A / B
 TILE_U = ((1 / 16, 1 / 16 + 480 / 1024), (1 / 16 + 480 / 1024, 1.0))  # tile columns A / B
 TILE_V_STOREY, TILE_V_GROUND = (0.25, 0.5), (0.0, 0.25)
+STOREY_VARIANTS = (50, 35, 15)        # % of storey quads per LIT row (dark / some / most lit)
 BAY_W = 6.0                           # tile width: two window bays (m)
 FLOOR_H, GROUND_H = 3.8, 4.2          # storey / ground floor height (m)
 LOD_NEAR, LOD_FAR = 1500, 20000       # campus OBJs: detailed facade up to LOD_NEAR, zebra beyond
-ROOF_UV = (0.75, 0.875)               # flat roof colour (upper half of the roof quadrant)
-NET_U, NET_V = (0.5, 1.0), (0.5, 0.75)  # safety-net tile (lower half of the roof quadrant)
+ROOF_UV = (1 / 32, 0.75)              # facade texture: flat roof colour
+PAD_ROOF_UV = (0.75, 0.625)           # pad texture: plain concrete (ground pad plinth)
+NET_U, NET_V = (0.5, 1.0), (0.0, 0.5)   # pad texture: safety-net tile
+SOCK_U, SOCK_V = (0.5, 0.75), (0.75, 1.0)   # pad texture: windsock stripes (u along the sock)
+MAST_UV = (0.875, 0.875)              # pad texture: white mast
+WARM, COOL = np.array((255, 205, 140)), np.array((215, 228, 255))  # lit window colours
 NET_WIDTH, NET_SEG = 1.5, 2.0         # helideck perimeter net: width, panel length (m)
 NET_MIN_GAP = 1.0                     # draw the net only if the deck is this far above the roof
 GROUND_PAD_CLEAR = 0.10               # ground pad slab: top above the highest X-Plane ground under it
@@ -216,45 +231,80 @@ def net_panel(h, w):
     return img
 
 
-def make_texture(path, deck_len, deck_wid, ground=None):
-    """ground: None for a rooftop deck, else the ground pad marking style."""
+def make_pad_texture(path, deck_len, deck_wid, ground=None):
+    """Pad texture (TEX x TEX/2) + _LIT. ground: None for a rooftop deck, else the ground pad
+    marking style. LIT: the deck at DECK_LIT of its colour (even floodlighting, BAZL 3.11.2:
+    the whole TLOF lit; the spill lights alone leave dark patches) and the windsock."""
+    half = TEX // 2
+    img = np.zeros((half, TEX, 4), np.uint8)
+    img[..., 3] = 255
+    lit = np.zeros((half, TEX, 3), np.uint8)
+    # deck quadrant (u 0..0.5, v 0..1)
+    img[:, 0:half, :3] = (deck_marking(deck_len, deck_wid, half) if ground is None
+                          else ground_marking(deck_len, deck_wid, half, ground))
+    lit[:, 0:half] = (img[:, 0:half, :3] * DECK_LIT).astype(np.uint8)
+    # u 0.5..1: windsock (v 0.75..1), concrete (v 0.5..0.75), safety net (v 0..0.5)
+    q = half // 2
+    img[q // 2:q, half:, :3] = (112, 112, 108)
+    img[q:, half:] = net_panel(half - q, half)
+    c0, c1 = half, half + half // 2                      # sock: 5 bands along u
+    band = (np.arange(c1 - c0) * 5 // (c1 - c0)) % 2
+    sock = np.where(band[:, None] == 0, (236, 96, 24), (240, 240, 236)).astype(np.uint8)
+    img[0:q // 2, c0:c1, :3] = sock[None, :, :]
+    lit[0:q // 2, c0:c1] = (sock * 0.55).astype(np.uint8)[None, :, :]
+    img[0:q // 2, c1:, :3] = (226, 226, 222)              # mast
+    write_png(path, img)
+    write_png(path.with_name(path.stem + "_LIT.png"), lit)
+
+
+def make_facade_texture(path):
+    """Shared facade texture + _LIT (layout see FACADE_TEX)."""
     img = np.zeros((TEX, TEX, 4), np.uint8)
     img[..., 3] = 255
+    lit = np.zeros((TEX, TEX, 3), np.uint8)
     half = TEX // 2
-    # deck quadrant (u 0..0.5, v 0.5..1 -> image rows 0..511, cols 0..511)
-    img[0:half, 0:half, :3] = (deck_marking(deck_len, deck_wid, half) if ground is None
-                               else ground_marking(deck_len, deck_wid, half, ground))
-    # roof quadrant (u 0.5..1, v 0.5..1): upper half flat roof, lower half safety-net panel
-    img[0:half // 2, half:, :3] = (112, 112, 108)
-    img[half // 2:half, half:] = net_panel(half // 2, half)
-    # zebra columns (far LOD): floors keyed to the height above ground
+    img[0:half, 0:TEX // 16, :3] = (112, 112, 108)       # flat roof colour (ROOF_UV)
+    # zebra columns (far LOD): floors keyed to the height above ground; at night the window
+    # bands glow faintly, so the campus reads as a lit block from kilometres away
     za, zb = (0, TEX // 32), (TEX // 32, TEX // 16)   # around STYLE_U[0] / STYLE_U[1]
     for row in range(half, TEX):
         hgt = facade_height(1 - (row + 0.5) / TEX)
         f = (hgt - GROUND_H) % FLOOR_H if hgt >= GROUND_H else hgt
         img[row, za[0]:za[1], :3] = (60, 72, 84) if f > 1.0 else (196, 192, 184)
         img[row, zb[0]:zb[1], :3] = (205, 208, 210) if f < 0.45 else (88, 104, 118)
+        if hgt >= GROUND_H:
+            lit[row, za[0]:za[1]] = (WARM * 0.28).astype(np.uint8) if f > 1.0 else 0
+            lit[row, zb[0]:zb[1]] = (COOL * 0.22).astype(np.uint8) if f >= 0.45 else 0
         if 0 <= hgt < GROUND_H:
             img[row, za[0]:za[1], :3] = (70, 78, 86) if 0.3 < hgt < 3.5 else (170, 166, 158)
             img[row, zb[0]:zb[1], :3] = (70, 82, 92) if hgt < 3.8 else (190, 192, 194)
-    # tiles (near LOD)
+            lit[row, za[0]:za[1]] = (WARM * 0.35).astype(np.uint8) if 0.3 < hgt < 3.5 else 0
+            lit[row, zb[0]:zb[1]] = (WARM * 0.35).astype(np.uint8) if hgt < 3.8 else 0
+    # tiles (near LOD): ground floor + one storey row per LIT variant
     for s, (u0, u1) in enumerate(TILE_U):
         c0, c1 = round(u0 * TEX), round(u1 * TEX)
-        for ground, (v0, v1) in ((False, TILE_V_STOREY), (True, TILE_V_GROUND)):
+        rows = [(True, 0, TILE_V_GROUND)] + [
+            (False, k, (TILE_V_STOREY[0] + 0.25 * k, TILE_V_STOREY[1] + 0.25 * k))
+            for k in range(len(STOREY_VARIANTS))]
+        for ground, k, (v0, v1) in rows:
             r0, r1 = round((1 - v1) * TEX), round((1 - v0) * TEX)
-            img[r0:r1, c0:c1, :3] = facade_tile(s, ground, r1 - r0, c1 - c0)
+            img[r0:r1, c0:c1, :3], lit[r0:r1, c0:c1] = facade_tile(s, ground, r1 - r0, c1 - c0, k)
     write_png(path, img)
+    write_png(path.with_name(path.stem + "_LIT.png"), lit)
 
 
-def facade_tile(style, ground, h, w):
-    """One facade tile (h x w px RGB): BAY_W wide, one storey (FLOOR_H) or the ground floor
-    (GROUND_H) high. Image row 0 = top of the storey. Rendered at 2x and averaged."""
+def facade_tile(style, ground, h, w, variant=0):
+    """One facade tile (h x w px RGB) and its LIT image: BAY_W wide, one storey (FLOOR_H) or
+    the ground floor (GROUND_H) high. Image row 0 = top of the storey. Rendered at 2x and
+    averaged. variant (storeys): 0 = all windows dark at night, 1 = some lit, 2 = most lit;
+    the ground floor (lobbies, corridors) is always partly lit."""
     H = GROUND_H if ground else FLOOR_H
     n, m = 2 * h, 2 * w
     yy, xx = np.mgrid[0:n, 0:m]
     x = (xx + 0.5) / m * BAY_W                 # metres from the left tile edge
     y = H - (yy + 0.5) / n * H                 # metres above the storey floor
     img = np.empty((n, m, 3), float)
+    lit = np.zeros((n, m, 3), float)
     rng = np.random.default_rng(7 + 2 * style + ground)
     bay = (x // (BAY_W / 2)).astype(int)       # two bays per tile
     bx = x % (BAY_W / 2)                       # position within the bay
@@ -273,28 +323,55 @@ def facade_tile(style, ground, h, w):
         img[glass] = np.array((52, 66, 80)) * shade[glass][:, None]
         img[frame] = (222, 222, 218)
         img[(y > wy0) & (y < wy0 + 0.05) & win] = (110, 108, 104)       # sill shadow
+        blind = np.zeros_like(glass)
         if not ground:                                                    # blind in one bay
             blind = glass & (bay == 0) & (y > wy1 - 0.9)
             img[blind] = np.where((np.mod(y[blind], 0.12) < 0.05)[:, None], (150, 150, 140), (176, 174, 164))
+        glow = 0.75 + 0.25 * (y - wy0) / (wy1 - wy0)                     # ceiling light
+        if ground:
+            on = {0: (WARM, 0.6), 1: (WARM, 0.6)}
+        else:
+            on = [{}, {1: (WARM, 0.85)}, {0: (COOL, 0.8), 1: (WARM, 0.85)}][variant]
+        for b, (col, k) in on.items():
+            sel = glass & (bay == b)
+            lit[sel] = col * k * glow[sel][:, None]
+            lit[sel & blind] *= np.where((np.mod(y[sel & blind], 0.12) < 0.05), 0.15, 0.45)[:, None]
     else:
         # B: glass curtain wall, light slab band, mullions every 1.5 m (ground floor 2 m)
         img[:] = (84, 102, 118)
         img *= 0.92 + 0.16 * ((y / H) ** 1.5)[..., None]                  # reflection gradient
-        panel = (x // (2.0 if ground else 1.5)).astype(int)
+        pw = 2.0 if ground else 1.5
+        panel = (x // pw).astype(int)
         tint = rng.normal(0, 0.04, panel.max() + 1)
         img *= (1 + tint[panel])[..., None]
+        blind = np.zeros(img.shape[:2], bool)
         if not ground:                                                    # inner blinds, 1 panel
-            img[(panel == 2) & (y > 1.6) & (y < H - 0.5)] = (128, 136, 140)
-        mull = np.abs(np.mod(x + 0.04, 2.0 if ground else 1.5) - 0.04) < 0.05
-        img[mull] = (190, 195, 200)
+            blind = (panel == 2) & (y > 1.6) & (y < H - 0.5)
+            img[blind] = (128, 136, 140)
+        mull = np.abs(np.mod(x + 0.04, pw) - 0.04) < 0.05
         slab = (y > H - 0.45) if not ground else (y > H - 0.35)
+        glass = ~mull & ~slab & (y >= 0.06)
+        if ground:
+            on = {p: (WARM, 0.55) for p in range(3)}
+        else:
+            on = [{}, {0: (COOL, 0.75), 1: (COOL, 0.75)},
+                  {0: (WARM, 0.8), 1: (WARM, 0.8), 2: (WARM, 0.8), 3: (COOL, 0.75)}][variant]
+        glow = 0.7 + 0.3 * y / H
+        for p, (col, k) in on.items():
+            sel = glass & (panel == p)
+            lit[sel] = col * k * glow[sel][:, None]
+            lit[sel & blind] *= 0.45
+        img[mull] = (190, 195, 200)
         img[slab] = (210, 212, 214)
         img[y < 0.06] = (170, 172, 174)
         if ground:
-            img[(y > 2.8) & (y < 2.86)] = (190, 195, 200)                # transom
+            tr = (y > 2.8) & (y < 2.86)                                   # transom
+            img[tr] = (190, 195, 200)
+            lit[tr] = 0
     img *= 1 + rng.normal(0, 0.015, (n, m))[..., None]
     img = img.reshape(h, 2, w, 2, 3).mean(axis=(1, 3))
-    return np.clip(img, 0, 255).astype(np.uint8)
+    lit = lit.reshape(h, 2, w, 2, 3).mean(axis=(1, 3))
+    return np.clip(img, 0, 255).astype(np.uint8), np.clip(lit, 0, 255).astype(np.uint8)
 
 
 # ---------------------------------------------------------------- OBJ
@@ -324,11 +401,12 @@ def clean(poly):
 
 
 def storey_slices(y_bot, y_top):
-    """Split a wall's height into (y0, y1, v0, v1) pieces: below ground a plain plinth
-    (v None), above it the ground floor and the storeys, v within their tile."""
+    """Split a wall's height into (y0, y1, v0, v1, ground) pieces: below ground a plain plinth
+    (v None), above it the ground floor and the storeys, v within their tile (storeys: the
+    first LIT variant row)."""
     out = []
     if y_bot < 0:
-        out.append((y_bot, min(0.0, y_top), None, None))
+        out.append((y_bot, min(0.0, y_top), None, None, False))
     lo, f0, gnd = max(0.0, y_bot), 0.0, True
     while f0 < y_top:
         f1 = f0 + (GROUND_H if gnd else FLOOR_H)
@@ -337,13 +415,14 @@ def storey_slices(y_bot, y_top):
             tv0, tv1 = TILE_V_GROUND if gnd else TILE_V_STOREY
             dv = 1.5 / TEX
             t = lambda yy: tv0 + dv + (yy - f0) / (f1 - f0) * (tv1 - tv0 - 2 * dv)
-            out.append((a, b, t(a), t(b)))
+            out.append((a, b, t(a), t(b), gnd))
         f0, gnd = f1, False
     return out
 
 
 def wall_detail(mesh, p1, p2, y_bot, y_top, style, seed):
-    """Near-LOD wall: BAY_W bays x storeys, each quad one facade tile (mirrored at random)."""
+    """Near-LOD wall: BAY_W bays x storeys, each quad one facade tile (mirrored at random,
+    storeys in a random LIT variant)."""
     (e1, n1), (e2, n2) = p1, p2
     d = math.dist(p1, p2) or 1
     nx, nz = (n2 - n1) / d, (e2 - e1) / d
@@ -356,7 +435,12 @@ def wall_detail(mesh, p1, p2, y_bot, y_top, style, seed):
         t0, t1 = j / k, (j + 1) / k
         a = (e1 + (e2 - e1) * t0, n1 + (n2 - n1) * t0)
         b = (e1 + (e2 - e1) * t1, n1 + (n2 - n1) * t1)
-        for si, (y0, y1, v0, v1) in enumerate(slices):
+        for si, (y0, y1, v0, v1, gnd) in enumerate(slices):
+            if v0 is not None and not gnd:   # storey: LIT variant row, weighted
+                r, var = hash((seed, j, si, 7)) % 100, 0
+                while r >= STOREY_VARIANTS[var]:
+                    r -= STOREY_VARIANTS[var]; var += 1
+                v0, v1 = v0 + 0.25 * var, v1 + 0.25 * var
             if v0 is None:   # plinth below ground
                 uv0 = uv1 = ROOF_UV
                 verts = [(a[0], y0, -a[1], nx, 0, nz, *uv0), (b[0], y0, -b[1], nx, 0, nz, *uv0),
@@ -433,32 +517,170 @@ def safety_net(mesh, pad, y_deck):
                      [(0, 2, 1), (0, 3, 2)])
 
 
-def write_obj(path, tex_name, body, deck=None, net=None, far=None):
-    """far: low-detail body (zebra facade) -> body is drawn up to LOD_NEAR, far beyond.
-    Only for campus buildings: a pad OBJ (hard deck) keeps one LOD at every distance."""
+# ---------------------------------------------------------------- night lighting
+# BAZL "Richtlinie Spitallandeplaetze" 3.11: TLOF perimeter lights green, omnidirectional,
+# steady, at most 3 m apart on an elevated TLOF (5 m on the ground), one in every corner;
+# floodlights at the corners, low, not blinding; lit windsock; heliport beacon (white
+# flashes, Morse "H") only where needed -> per hospital "beacon": true.
+EDGE_SPACING_ROOF, EDGE_SPACING_GROUND = 3.0, 5.0
+EDGE_OUT = 0.15                       # perimeter lights just outside the deck edge (m)
+FLOOD_SIZE_MIN = 14.0                 # helipad_flood_sp throw (m), as in Laminar's rooftop pads
+FLOOD_WIDTH = 0.8                     # cone (cos of the half angle, ~37 deg): two per corner cover its 90 deg
+DECK_LIT = 0.2                        # deck texture glow at night (base for the floodlit look)
+SOCK_LEN, SOCK_R0, SOCK_R1, SOCK_DROOP = 2.0, 0.25, 0.12, 12.0   # windsock (m, deg)
+# Windsock mast outside the safety area (BAZL 3.6: >= 0.5 D beside an elevated FATO, ~7 m for
+# EC135/H145, then the 45 deg side surface): SOCK_EDGE_DIST from the pad edge, on a roof
+# (rooftop pad: roof between SOCK_ROOF_BELOW below and SOCK_ROOF_ABOVE above the deck) or
+# on open ground (ground pad); no such spot -> no windsock.
+SOCK_EDGE_DIST, SOCK_ROOF_BELOW, SOCK_ROOF_ABOVE = 10.0, 12.0, 1.5
+SOCK_MAST_ROOF, SOCK_MAST_GROUND = 3.5, 4.5
+OBST_RADIUS, OBST_ABOVE, OBST_MIN_H, OBST_TALL = 150.0, 2.0, 15.0, 60.0
+OBST_SPACING = 45.0                   # red obstacle lights on the roof outline at most this far apart
+OBST_TURN = 30.0                      # ... and on hull corners turning at least this much (deg)
+
+
+def rect_corners(cx, cy, ux, uy, plen, pwid):
+    """Corners (CCW) of the pad rectangle in its local east/north frame."""
+    a, c = plen / 2, pwid / 2
+    vx, vy = -uy, ux                                  # across axis
+    return [(cx + sa * a * ux + sc * c * vx, cy + sa * a * uy + sc * c * vy)
+            for sa, sc in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+
+
+def pad_lights(cx, cy, ux, uy, plen, pwid, y, spacing):
+    """LIGHT lines: green perimeter lights (every corner, <= spacing apart) and two
+    floodlights per corner aimed across the deck."""
+    corners = rect_corners(cx, cy, ux, uy, plen, pwid)
+    out = []
+    for i in range(4):
+        (x1, y1), (x2, y2) = corners[i], corners[(i + 1) % 4]
+        k = max(1, math.ceil(math.dist((x1, y1), (x2, y2)) / spacing))
+        for j in range(k):
+            t = j / k
+            e, n = x1 + (x2 - x1) * t, y1 + (y2 - y1) * t
+            d = math.hypot(e - cx, n - cy) or 1
+            e += (e - cx) / d * EDGE_OUT; n += (n - cy) / d * EDGE_OUT
+            out.append(f"LIGHT_NAMED heli_g {e:.3f} {y + 0.08:.3f} {-n:.3f}")
+    size = max(FLOOD_SIZE_MIN, 0.8 * math.hypot(plen, pwid))
+    for e, n in corners:
+        d = math.hypot(cx - e, cy - n) or 1
+        be, bn = (e - cx) / d, (n - cy) / d               # outward bisector
+        ang0 = math.atan2(cy - n, cx - e)
+        for da in (-25, 25):
+            a = ang0 + math.radians(da)
+            dx, dz, dy = math.cos(a), -math.sin(a), -0.18
+            k = math.sqrt(dx * dx + dy * dy + dz * dz)
+            out.append(f"LIGHT_PARAM helipad_flood_sp {e + be * 0.4:.3f} {y + 0.2:.3f} {-(n + bn * 0.4):.3f} "
+                       f"1 {size:.1f} {dx / k:.3f} {dy / k:.3f} {dz / k:.3f} {FLOOD_WIDTH}")
+    return out
+
+
+def sock_candidates(cx, cy, ux, uy, plen, pwid):
+    """Mast positions SOCK_EDGE_DIST from the pad edge, every metre, north first."""
+    ring = Polygon(rect_corners(cx, cy, ux, uy, plen, pwid)).buffer(SOCK_EDGE_DIST).exterior
+    pts = [ring.interpolate(d).coords[0] for d in np.arange(0.0, ring.length, 1.0)]
+    return sorted(pts, key=lambda p: -p[1])
+
+
+def windsock(e, n, y_base, y_top, beacon=False):
+    """Lit windsock, mast at (e, n): static mast + sock turning with the wind
+    (sim/graphics/animation/windsock_psi, as in Laminar's windsock: modelled along +z, rotated
+    about -y). Returns (mast mesh, sock mesh, pivot (x, y, z), LIGHT lines)."""
+    mx, mz = e, -n
+    mast, sock = Mesh(), Mesh()
+    hw = 0.05
+    for (ax, az), (bx, bz) in (((-hw, -hw), (hw, -hw)), ((hw, -hw), (hw, hw)),
+                               ((hw, hw), (-hw, hw)), ((-hw, hw), (-hw, -hw))):
+        nx, nz = (bz - az) / (2 * hw), -(bx - ax) / (2 * hw)
+        mast.add([(mx + ax, y_base, mz + az, nx, 0, nz, *MAST_UV), (mx + bx, y_base, mz + bz, nx, 0, nz, *MAST_UV),
+                  (mx + bx, y_top, mz + bz, nx, 0, nz, *MAST_UV), (mx + ax, y_top, mz + az, nx, 0, nz, *MAST_UV)],
+                 [(0, 1, 2), (0, 2, 3)])
+    py = y_top - 0.05
+    s, c = math.sin(math.radians(SOCK_DROOP)), math.cos(math.radians(SOCK_DROOP))
+    seg = 10
+    du, dv = 1.5 / TEX, 1.5 / (TEX // 2)
+    verts = []
+    for t, r in ((0.0, SOCK_R0), (SOCK_LEN, SOCK_R1)):
+        u = SOCK_U[0] + du + (t / SOCK_LEN) * (SOCK_U[1] - SOCK_U[0] - 2 * du)
+        for k in range(seg + 1):
+            ph = 2 * math.pi * k / seg
+            n1, n2 = math.cos(ph), math.sin(ph)          # radial: n1 * x + n2 * (0, c, s)
+            nrm = (n1, n2 * c, n2 * s)
+            verts.append((mx + r * nrm[0], py - s * t + r * nrm[1], mz + 0.12 + c * t + r * nrm[2],
+                          *nrm, u, SOCK_V[0] + dv + (k / seg) * (SOCK_V[1] - SOCK_V[0] - 2 * dv)))
+    sock.add(verts, [(k, k + 1, seg + 2 + k) for k in range(seg)] + [(k, seg + 2 + k, seg + 1 + k) for k in range(seg)])
+    lights = [f"LIGHT_NAMED {'heli_morse_beacon' if beacon else 'obs_red_night_sml'} {mx:.3f} {y_top + 0.2:.3f} {mz:.3f}"]
+    return mast, sock, (mx, py, mz), lights
+
+
+def obstacle_lights(poly_en, y):
+    """Red obstacle lights on the roof outline: real corners of its convex hull (turn >=
+    OBST_TURN deg), more along edges longer than OBST_SPACING. Low-intensity lights
+    (obs_red_night_sml, 500 cd): 16 of the 3000 cd obs_red_night on one roof (SUST) washed
+    the whole campus red with their spill."""
+    hull = Polygon(poly_en).buffer(0).convex_hull.simplify(1.0)
+    pts = list(hull.exterior.coords)[:-1] if hull.geom_type == "Polygon" else []
+    def turn(i):
+        (ax, ay), (bx, by), (cx, cy) = pts[i - 1], pts[i], pts[(i + 1) % len(pts)]
+        a1, a2 = math.atan2(by - ay, bx - ax), math.atan2(cy - by, cx - bx)
+        return abs(math.degrees((a2 - a1 + math.pi) % (2 * math.pi) - math.pi))
+    pts = [p for i, p in enumerate(pts) if turn(i) >= OBST_TURN] or pts
+    out = []
+    for i in range(len(pts)):
+        (e1, n1), (e2, n2) = pts[i], pts[(i + 1) % len(pts)]
+        k = max(1, math.ceil(math.dist(pts[i], pts[(i + 1) % len(pts)]) / OBST_SPACING))
+        for j in range(k):
+            e, n = e1 + (e2 - e1) * j / k, n1 + (n2 - n1) * j / k
+            out.append(f"LIGHT_NAMED obs_red_night_sml {e:.3f} {y + 0.3:.3f} {-n:.3f}")
+    return out
+
+
+def write_obj(path, tex_name, body, deck=None, net=None, far=None, lights=(), sock=None):
+    """far: low-detail body (zebra facade) -> body is drawn up to LOD_NEAR, far beyond (walls
+    only). A deck OBJ keeps one LOD at every distance (the hard deck must always exist).
+    sock: (mast, sock, pivot) of an animated windsock. Every texture has a _LIT companion."""
     deck = deck or Mesh(); net = net or Mesh(); far = far or Mesh()
-    allv = body.vt + deck.vt + net.vt + far.vt
-    o_deck = len(body.vt); o_net = o_deck + len(deck.vt); o_far = o_net + len(net.vt)
-    idx = (body.idx + [i + o_deck for i in deck.idx] + [i + o_net for i in net.idx]
-           + [i + o_far for i in far.idx])
-    lines = ["I", "800", "OBJ", "", f"TEXTURE {tex_name}", f"POINT_COUNTS {len(allv)} 0 0 {len(idx)}", ""]
+    mast, wsock, pivot = sock or (Mesh(), Mesh(), None)
+    parts = [body, deck, net, mast, wsock, far]
+    allv, idx, start = [], [], []
+    for m in parts:
+        start.append(len(idx))
+        idx += [i + len(allv) for i in m.idx]
+        allv += m.vt
+    tris = lambda k: f"TRIS {start[k]} {len(parts[k].idx)}"
+    lit = Path(tex_name).stem + "_LIT.png"
+    lines = ["I", "800", "OBJ", "", f"TEXTURE {tex_name}", f"TEXTURE_LIT {lit}",
+             f"POINT_COUNTS {len(allv)} 0 0 {len(idx)}", ""]
     lines += ["VT %.3f %.3f %.3f %.3f %.3f %.3f %.5f %.5f" % v for v in allv]
     for k in range(0, len(idx) - len(idx) % 10, 10):
         lines.append("IDX10 " + " ".join(map(str, idx[k:k + 10])))
     for k in range(len(idx) - len(idx) % 10, len(idx)):
         lines.append(f"IDX {idx[k]}")
+    lines.append("")
     if far.idx:
-        start = len(body.idx) + len(deck.idx) + len(net.idx)
-        lines += ["", f"ATTR_LOD 0 {LOD_NEAR}", "ATTR_no_cull", f"TRIS 0 {len(body.idx)}",
-                  f"ATTR_LOD {LOD_NEAR} {LOD_FAR}", "ATTR_no_cull", f"TRIS {start} {len(far.idx)}", ""]
+        lines += [f"ATTR_LOD 0 {LOD_NEAR}", "ATTR_no_cull", tris(0), *lights,
+                  f"ATTR_LOD {LOD_NEAR} {LOD_FAR}", "ATTR_no_cull", tris(5), *lights, ""]
         path.write_text("\n".join(lines), encoding="ascii")
         return
-    lines += ["", "ATTR_no_cull", f"TRIS 0 {len(body.idx)}"]
+    lines += ["ATTR_no_cull"]
+    if body.idx:
+        lines.append(tris(0))
     if deck.idx:
-        lines += ["ATTR_hard concrete", f"TRIS {len(body.idx)} {len(deck.idx)}"]
-    if net.idx:  # translucent, not landable: drawn last, without hard surface
-        lines += ["ATTR_no_hard", f"TRIS {len(body.idx) + len(deck.idx)} {len(net.idx)}"]
-    lines.append("")
+        lines += ["ATTR_hard concrete", tris(1)]
+    lines.append("ATTR_no_hard")
+    if net.idx:  # see-through, not landable: drawn after the deck, without hard surface.
+        # Alpha cut-out, not blending: a blended net writes depth, and the roof below (another
+        # OBJ, drawn later - X-Plane does not sort objects) then fails the depth test, so the
+        # terrain showed through the mesh holes instead of the roof.
+        lines += ["ATTR_no_blend 0.5", tris(2)]
+    if mast.idx:
+        px, py, pz = pivot
+        lines += [tris(3), "ANIM_begin",
+                  f"ANIM_trans {px:.3f} {py:.3f} {pz:.3f} {px:.3f} {py:.3f} {pz:.3f} 0 0 none",
+                  "ANIM_rotate 0 -1 0 0 90 0 90 sim/graphics/animation/windsock_psi",
+                  f"ANIM_trans {-px:.3f} {-py:.3f} {-pz:.3f} {-px:.3f} {-py:.3f} {-pz:.3f} 0 0 none",
+                  tris(4), "ANIM_end"]
+    lines += [*lights, ""]
     path.write_text("\n".join(lines), encoding="ascii")
 
 
@@ -549,20 +771,77 @@ def build_hospital(h, tiles, apt_lines):
         if hit:
             under_pad[id(b)] = hit
 
-    body = Mesh()
+    # walls (pad blocks + hand-drawn buildings) on the shared facade texture, near + far LOD;
+    # decks in their own OBJ on the pad texture, with the night lighting
+    body, bodyf = Mesh(), Mesh()
     for b in h["buildings"]:
-        prism(body, [loc.en(*p) for p in b["footprint"]], b["roof_msl"] - terrain, y_bot)
+        fp_en = [loc.en(*p) for p in b["footprint"]]
+        prism(body, fp_en, b["roof_msl"] - terrain, y_bot)
+        prism(bodyf, fp_en, b["roof_msl"] - terrain, y_bot, detail=False)
+    # windsock site: rooftop pads first (mast on a roof), else beside a ground pad
+    sock_site = None   # (pad name, e, n in that pad OBJ's frame, y_base, y_top)
+    if h.get("windsock", True):
+        supports = [(Polygon([loc.en(*p) for p in b["footprint"]]).buffer(0), b["roof_msl"] - terrain + snap)
+                    for b in h["buildings"]]
+        for b in (campus or {}).get("buildings", []):
+            if b["kind"] == "roof" or "min_height_m" in b:
+                continue
+            fpoly = Polygon([loc.en(*p) for p in b["footprint"]]).buffer(0)
+            if id(b) in under_pad:   # placed at the pad origin, roof capped below the deck
+                r = min(b["roof_msl"] - terrain, min(x["deck"] for x in under_pad[id(b)]) - 0.3)
+            else:                    # on the X-Plane ground at its own centroid
+                blat = sum(p[0] for p in b["footprint"]) / len(b["footprint"])
+                blon = sum(p[1] for p in b["footprint"]) / len(b["footprint"])
+                r = xp_ground(blat, blon) + b["roof_msl"] - b["terrain_msl"] - xp_g
+            supports.append((fpoly.buffer(-1.0), r))
+        pads_all = [p["poly"] for p in rpads + gpads]
+        best = None
+        for rp in rpads:
+            for e, n in sock_candidates(rp["cx"], rp["cy"], rp["ux"], rp["uy"], rp["len"], rp["wid"]):
+                pt = Point(e, n)
+                if min(pp.distance(pt) for pp in pads_all) < SOCK_EDGE_DIST - 0.1:
+                    continue
+                roofs = [r for poly, r in supports if poly.contains(pt)]
+                if not roofs or not rp["deck"] - SOCK_ROOF_BELOW <= max(roofs) <= rp["deck"] + SOCK_ROOF_ABOVE:
+                    continue
+                score = abs(max(roofs) - rp["deck"])
+                if best is None or score < best[0] - 0.01:
+                    best = (score, rp["name"], e, n, max(roofs) - 1.0, max(roofs) + SOCK_MAST_ROOF)
+        if best:
+            sock_site = best[1:]
+        elif not rpads:
+            blocked = [Polygon([loc.en(*p) for p in b["footprint"]]).buffer(0).buffer(2.0)
+                       for b in (campus or {}).get("buildings", [])]
+            for gp in gpads:
+                gl = gp["gl"]
+                g0 = xp_ground(gl.lat0, gl.lon0)
+                (gcx, gcy), (gux, guy), glen, gwid = rect_frame(gp["en_l"])
+                for e, n in sock_candidates(gcx, gcy, gux, guy, glen, gwid):
+                    pt = Point(loc.en(*gl.ll(e, n)))
+                    if (any(bp.contains(pt) for bp in blocked)
+                            or min(pp.distance(pt) for pp in pads_all) < SOCK_EDGE_DIST - 0.1):
+                        continue
+                    z = xp_ground(*gl.ll(e, n)) - g0
+                    sock_site = (gp["name"], e, n, z - 0.5, z + SOCK_MAST_GROUND)
+                    break
+                if sock_site:
+                    break
+    print(f"{hid}: windsock " + (f"beside {sock_site[0]}, mast {sock_site[4] - sock_site[3]:.1f} m"
+                                 if sock_site else "left out (no roof / open ground 10 m from the pad edge)"))
+    beacon = h.get("beacon", False)
     for i, rp in enumerate(rpads):
-        mesh, deck, net = (body if i == 0 else Mesh()), Mesh(), Mesh()
+        mesh, meshf = (body, bodyf) if i == 0 else (Mesh(), Mesh())
+        deck, net = Mesh(), Mesh()
         # pad block: walls + hard textured top at deck height
         pad = ccw(rp["en"])
         prism(mesh, pad, rp["deck"] - 0.05, y_bot)
+        prism(meshf, pad, rp["deck"] - 0.05, y_bot, detail=False)
         span = deck_span(rp["len"], rp["wid"])
         top = []
         for e, n in pad:
             a = (e - rp["cx"]) * rp["ux"] + (n - rp["cy"]) * rp["uy"]
             c = -(e - rp["cx"]) * rp["uy"] + (n - rp["cy"]) * rp["ux"]
-            top.append((e, rp["deck"], -n, 0, 1, 0, 0.25 + a / span * 0.5, 0.75 + c / span * 0.5))
+            top.append((e, rp["deck"], -n, 0, 1, 0, 0.25 + a / span * 0.5, 0.5 + c / span))
         deck.add(top, [(a, c, b) for a, b, c in triangulate(pad)])
         # safety net only around an elevated deck: highest roof under the pad well below the deck
         under = [b["roof_msl"] - terrain for b in h["buildings"]
@@ -572,14 +851,25 @@ def build_hospital(h, tiles, apt_lines):
         gap = rp["deck"] - max(under, default=0.0)
         if gap >= NET_MIN_GAP:
             safety_net(net, pad, rp["deck"])
-        print(f"{hid} {rp['name']}: deck {gap:.1f} m above the roof below -> safety net {'yes' if net.idx else 'no'}")
+        frame = (rp["cx"], rp["cy"], rp["ux"], rp["uy"], rp["len"], rp["wid"])
+        lights = pad_lights(*frame, rp["deck"], EDGE_SPACING_ROOF)
+        sock = None
+        if sock_site and sock_site[0] == rp["name"]:
+            mast, wsock, pivot, sl = windsock(*sock_site[1:], beacon)
+            sock = (mast, wsock, pivot)
+            lights += sl
+        elif beacon and not sock_site and i == 0:   # beacon without a windsock mast: deck corner
+            e, n = max(rect_corners(*frame), key=lambda p: p[1])
+            lights.append(f"LIGHT_NAMED heli_morse_beacon {e:.3f} {rp['deck'] + 0.5:.3f} {-n:.3f}")
+        print(f"{hid} {rp['name']}: deck {gap:.1f} m above the roof below -> safety net {'yes' if net.idx else 'no'}, "
+              f"{sum(l.startswith('LIGHT_NAMED heli_g') for l in lights)} perimeter lights")
         suffix = "building" if i == 0 else rp["name"]
-        tex = f"{hid}.png" if i == 0 else f"{hid}_{rp['name']}.png"
-        make_texture(obj_dir / tex, rp["len"], rp["wid"])
-        write_obj(obj_dir / f"{hid}_{suffix}.obj", tex, mesh, deck, net)
+        tex = f"{hid}_{rp['name']}.png"
+        make_pad_texture(obj_dir / tex, rp["len"], rp["wid"])
+        write_obj(obj_dir / f"{hid}_{suffix}.obj", FACADE_TEX, mesh, far=meshf)
+        write_obj(obj_dir / f"{hid}_{rp['name']}_deck.obj", tex, Mesh(), deck, net, lights=lights, sock=sock)
         t["objs"].append((f"objects/{hid}_{suffix}.obj", olon, olat))
-    if not rpads:  # ground pads only: no rooftop OBJ, but the campus OBJs use the texture
-        make_texture(obj_dir / f"{hid}.png", plen, pwid)
+        t["objs"].append((f"objects/{hid}_{rp['name']}_deck.obj", olon, olat))
     for gp in gpads:
         (gcx, gcy), (gux, guy), glen, gwid = rect_frame(gp["en_l"])
         pad = ccw(clean(gp["en_l"]))
@@ -588,26 +878,39 @@ def build_hospital(h, tiles, apt_lines):
             (e1, n1), (e2, n2) = pad[i], pad[(i + 1) % len(pad)]
             d = math.dist(pad[i], pad[(i + 1) % len(pad)]) or 1
             nx, nz = (n2 - n1) / d, (e2 - e1) / d
-            mesh.add([(e1, gp["bottom"], -n1, nx, 0, nz, *ROOF_UV), (e2, gp["bottom"], -n2, nx, 0, nz, *ROOF_UV),
-                      (e2, gp["top"], -n2, nx, 0, nz, *ROOF_UV), (e1, gp["top"], -n1, nx, 0, nz, *ROOF_UV)],
+            mesh.add([(e1, gp["bottom"], -n1, nx, 0, nz, *PAD_ROOF_UV), (e2, gp["bottom"], -n2, nx, 0, nz, *PAD_ROOF_UV),
+                      (e2, gp["top"], -n2, nx, 0, nz, *PAD_ROOF_UV), (e1, gp["top"], -n1, nx, 0, nz, *PAD_ROOF_UV)],
                      [(0, 2, 1), (0, 3, 2)])
         span = deck_span(glen, gwid)
         top = []
         for e, n in pad:
             a = (e - gcx) * gux + (n - gcy) * guy
             c = -(e - gcx) * guy + (n - gcy) * gux
-            top.append((e, gp["top"], -n, 0, 1, 0, 0.25 + a / span * 0.5, 0.75 + c / span * 0.5))
+            top.append((e, gp["top"], -n, 0, 1, 0, 0.25 + a / span * 0.5, 0.5 + c / span))
         deck.add(top, [(a, c, b) for a, b, c in triangulate(pad)])
+        frame = (gcx, gcy, gux, guy, glen, gwid)
+        lights = pad_lights(*frame, gp["top"], EDGE_SPACING_GROUND)
+        sock = None
+        if sock_site and sock_site[0] == gp["name"] and not rpads:
+            mast, wsock, pivot, sl = windsock(*sock_site[1:], beacon)
+            sock = (mast, wsock, pivot)
+            lights += sl
+        elif beacon and not sock_site and not rpads and gp is gpads[0]:
+            e, n = max(rect_corners(*frame), key=lambda p: p[1])
+            lights.append(f"LIGHT_NAMED heli_morse_beacon {e:.3f} {gp['top'] + 0.5:.3f} {-n:.3f}")
         name = f"{hid}_{gp['name']}_ground"
-        make_texture(obj_dir / f"{name}.png", glen, gwid, ground=gp.get("marking", "cross"))
-        write_obj(obj_dir / f"{name}.obj", f"{name}.png", mesh, deck)
+        make_pad_texture(obj_dir / f"{name}.png", glen, gwid, ground=gp.get("marking", "cross"))
+        write_obj(obj_dir / f"{name}.obj", f"{name}.png", mesh, deck, lights=lights, sock=sock)
         t["objs"].append((f"objects/{name}.obj", gp["gl"].lon0, gp["gl"].lat0))
         print(f"{hid} {gp['name']}: ground pad slab {gp['top']:.2f} m above the X-Plane ground at its centre "
               f"(walls down to {gp['bottom']:.2f} m), "
               f"marking {gp.get('marking', 'cross')}")
+    # obstacle lights: campus buildings near a pad rising above the deck, and tall ones anyway
+    ref_msl = terrain + (min(rp["deck"] for rp in rpads) if rpads else gpads[0]["top"])
+    pad_centres = [(p["cx"], p["cy"]) for p in rpads + gpads]
 
     # whole campus: one object per OSM building, each sitting on the X-Plane terrain
-    n_campus = 0; campus_fps = []; campus_areas = []
+    n_campus = n_obst = 0; campus_fps = []; campus_areas = []
     if campus:
         campus_areas = campus.get("area", [])
         for b in campus["buildings"]:
@@ -645,11 +948,18 @@ def build_hospital(h, tiles, apt_lines):
             name = (f"objects/{hid}_r{b['osm']}_{b['rel_ring']}" if "rel_ring" in b
                     else f"objects/{hid}_b{b['osm']}")
             name += f"_p{b['part']}.obj" if "part" in b else ".obj"
-            write_obj(OUT / name, f"{hid}.png", m, far=mf)
+            fen = [loc.en(*p) for p in fp]
+            near = min(math.dist(Polygon(fen).centroid.coords[0], c) for c in pad_centres)
+            obst = id(b) not in under_pad and b["kind"] != "roof" and (
+                height >= OBST_TALL or (near <= OBST_RADIUS and height >= OBST_MIN_H
+                                        and b["roof_msl"] > ref_msl + OBST_ABOVE))
+            lights = obstacle_lights([bl.en(*p) for p in fp], height) if obst else []
+            n_obst += bool(lights)
+            write_obj(OUT / name, FACADE_TEX, m, far=mf, lights=lights)
             t["objs"].append((name, blon, blat))
             campus_fps.append(fp)
             n_campus += 1
-    print(f"{hid}: {n_campus} campus buildings")
+    print(f"{hid}: {n_campus} campus buildings, {n_obst} with obstacle lights")
 
     # keep-out areas (local meters): hospital grounds + our buildings, and for trees
     # additionally a circle around the pad for a clear approach
@@ -813,6 +1123,9 @@ def write_readme(path, heliports):
         "- It must be listed **above** `*Global Airports*` and other overlay packs in",
         "  `scenery_packs.ini`, otherwise the exclusion zones and Gateway replacements do not work.",
         "",
+        "Tested only with the X-Plane default scenery and simHeaven, not with the many payware or",
+        "freeware sceneries available worldwide. The pack is free; using it is your own choice.",
+        "",
         "## Finding the heliports in the GPS",
         "",
         "Ids without an official ICAO code (e.g. `SEBU`) are made up for this pack. X-Plane's own",
@@ -848,6 +1161,8 @@ def main():
     if OUT.exists():
         shutil.rmtree(OUT)
     (OUT / "Earth nav data").mkdir(parents=True)
+    (OUT / "objects").mkdir()
+    make_facade_texture(OUT / "objects" / FACADE_TEX)   # shared by all walls
     tiles = defaultdict(lambda: {"zones": [], "objs": []})
     apt = ["I", "1200 Version - CH_Hospital_Helipads generated by build_scenery.py", ""]
     heliports = []

@@ -4,6 +4,28 @@ X-Plane 12 scenery pack **CH_Hospital_Helipads**: Swiss hospital helipads (incl.
 with the surrounding hospital buildings, generated from open data, so HEMS missions
 (e.g. with SimRESC) can actually land at the hospital.
 
+**Compatibility:** tested only with the X-Plane default scenery and simHeaven, not with
+the many payware or freeware sceneries available worldwide. The pack is free; using it
+is your own choice.
+
+### What's New in v0.5
+- *NEW:* Night lighting after the BAZL guideline for hospital landing sites (3.11), so the
+  hospitals can be found and flown to in the dark:
+  - green steady perimeter lights around every pad (max. 3 m apart on rooftop decks,
+    5 m on ground pads)
+  - floodlights at the pad corners; the whole deck is evenly lit
+  - lit windsock (turns with the wind) with a red obstacle light on the mast, 10 m from the
+    pad edge outside the safety area, on a neighbouring roof or open ground; left out where
+    there is no such spot
+  - low-intensity red obstacle lights on the corners of campus buildings that rise above
+    the deck near the pad, and on buildings of 60 m or more
+  - lit windows: part of the storeys and the ground floors glow at night; from far away
+    the campus shows as a softly lit block
+- *FIX:* Rooftop safety net: the ground showed through the net instead of the roof below
+  it (also by day).
+- *CHANGE:* All buildings share one facade texture (less texture memory); each pad has its
+  own smaller deck texture.
+
 ### What's New in v0.4
 - *NEW:* 5 hospitals in and around Yverdon-les-Bains:
   - EHYV – Hôpital d'Yverdon-les-Bains (raised deck beside the main building)

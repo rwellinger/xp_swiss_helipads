@@ -124,6 +124,8 @@ Copy the closest reference (table at the top). Fields:
 | `pad.deck_msl`, `pad.terrain_msl` | step 3 |
 | `roof_pads` | further rooftop pads `{"name": "H2", "polygon": [...], "deck_msl": ...}`; each gets its own OBJ + texture, placed at H1's origin (LUKS) |
 | `ground_pads` | ground-level pads `{"name": "H2", "marking": "cross", "polygon": [...]}`: a hard textured slab on the X-Plane ground (top 0.1 m above its highest point under the pad), transparent in apt.dat. `marking` from SWISSIMAGE: `cross` = red cross + white H (most hospitals), `h` = white H only (SROL) |
+| `beacon` | optional, default `false`: heliport beacon (white flashes, Morse "H") on the windsock mast. Only where the hospital really has one (BAZL 3.11.4: rare) |
+| `windsock` | optional, default `true`: lit windsock 10 m from the pad edge, on a roof near deck height (rooftop pads) or open ground (ground pads); left out automatically if there is no such spot |
 | `base_below_ground_m` | `10.0` (walls reach below ground to hide terrain mismatch) |
 | `buildings` | see below |
 | `campus.osm_areas`, `campus.skip_buildings` | step 2.3; OSM ids to leave out |

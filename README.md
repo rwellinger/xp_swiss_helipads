@@ -10,6 +10,10 @@ with the surrounding hospital buildings, generated from open data, so HEMS missi
 manager's folder) and make sure it is listed **above** `*Global Airports*` in
 `scenery_packs.ini`.
 
+**Compatibility:** tested only with the X-Plane default scenery and simHeaven, not with
+the many payware or freeware sceneries available worldwide. The pack is free; using it
+is your own choice.
+
 Hospitals:
 - **LSHI – Inselspital Bern** (rooftop pad on Operationstrakt Ost, 50 campus buildings)
 - **LSHA – Kantonsspital Aarau** (rooftop pad H1 + ground pad H2, 38 campus buildings;
@@ -93,6 +97,11 @@ Generated per hospital:
 - `apt.dat` heliport entry (transparent helipad; hard textured deck lives in the OBJ)
 - helideck marking (steel grating, red circle with Swiss cross and H) scaled to the pad, and
   a 1.5 m perimeter safety net when the deck sits at least 1 m above the roof below it
+- night lighting after the BAZL guideline for hospital landing sites (3.11): green
+  perimeter lights (rooftop max. 3 m apart, ground 5 m), corner floodlights, a lit windsock
+  turning with the wind (10 m from the pad edge on a roof / open ground, else left out), red obstacle lights on campus buildings rising above the deck
+  near the pad (and on any building of 60 m or more), optional heliport beacon (white
+  Morse "H", `"beacon": true`); lit windows on the shared facade texture (`facade_LIT.png`)
 - one OBJ per building, placed with plain `OBJECT` on the X-Plane terrain
   (`OBJECT_MSL` put objects far below the ground in X-Plane, so it is not used)
 - exclusion zones for the hospital grounds, plus the X-Plane autogen/forest polygons
